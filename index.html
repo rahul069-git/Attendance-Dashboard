@@ -8,19 +8,18 @@
 <style>
 * {
   box-sizing: border-box;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 body {
   background: #f3f4f6;
   color: #1f2937;
   margin: 0;
-  padding: 0;
 }
 
 .topbar {
   background: #1e293b;
-  color: #fff;
+  color: white;
   padding: 12px 24px;
   display: flex;
   justify-content: space-between;
@@ -49,7 +48,7 @@ body {
 
 .upload-btn {
   background: #2563eb;
-  color: #fff;
+  color: white;
   padding: 7px 14px;
   border-radius: 6px;
   font-size: 13px;
@@ -63,7 +62,7 @@ body {
 }
 
 .subnav {
-  background: #fff;
+  background: white;
   border-bottom: 1px solid #e5e7eb;
   padding: 0 24px;
   display: flex;
@@ -112,7 +111,7 @@ body {
 }
 
 .print-btn {
-  background: #fff;
+  background: white;
   border: 1px solid #d1d5db;
   padding: 7px 14px;
   border-radius: 6px;
@@ -122,7 +121,7 @@ body {
 }
 
 .filter-bar {
-  background: #fff;
+  background: white;
   border: 1px solid #e5e7eb;
   border-radius: 8px;
   padding: 12px 16px;
@@ -151,7 +150,7 @@ body {
   border-radius: 5px;
   padding: 6px 10px;
   font-size: 13px;
-  background: #fff;
+  background: white;
   min-width: 150px;
 }
 
@@ -163,7 +162,7 @@ body {
 }
 
 .kpi-card {
-  background: #fff;
+  background: white;
   border: 1px solid #e5e7eb;
   border-radius: 8px;
   padding: 16px 20px;
@@ -197,7 +196,7 @@ body {
 }
 
 .panel {
-  background: #fff;
+  background: white;
   border: 1px solid #e5e7eb;
   border-radius: 8px;
   padding: 18px 20px;
@@ -263,25 +262,6 @@ tr:hover {
   background: #f9fafb;
 }
 
-.bar-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.bar-bg {
-  width: 55px;
-  height: 6px;
-  background: #e5e7eb;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.bar-fill {
-  height: 100%;
-  border-radius: 4px;
-}
-
 .day-cell {
   text-align: center;
   font-weight: 600;
@@ -301,6 +281,11 @@ tr:hover {
 .day-cell.absent {
   background: #fee2e2;
   color: #b91c1c;
+}
+
+.day-cell.regularised {
+  background: #dbeafe;
+  color: #1d4ed8;
 }
 
 .empty-cell {
@@ -338,7 +323,7 @@ tr:hover {
   }
 
   body {
-    background: #fff;
+    background: white;
   }
 
   .container {
@@ -390,19 +375,16 @@ tr:hover {
 <div class="container">
 
   <div class="header-row">
-
     <div>
       <h2>Attendance &amp; punctuality</h2>
       <p id="subSummary">
-        Upload your biometric report to load team attendance,
-        shift breakdown and punctuality metrics
+        Upload your biometric report to load attendance data.
       </p>
     </div>
 
     <button class="print-btn" onclick="window.print()">
       Print / save as PDF
     </button>
-
   </div>
 
   <div class="filter-bar">
@@ -426,7 +408,7 @@ tr:hover {
       <input
         type="text"
         id="filterPerson"
-        placeholder="All people (type name/code)..."
+        placeholder="Search employee name/code..."
       >
     </div>
 
@@ -435,7 +417,7 @@ tr:hover {
       <select id="filterWatch">
         <option value="ALL">All Employees</option>
         <option value="WATCH">
-          To Watch (Punc &lt; 50% or Att &lt; 80%)
+          To Watch (Punctuality below 50% or Attendance below 80%)
         </option>
       </select>
     </div>
@@ -447,65 +429,49 @@ tr:hover {
     <div class="kpi-card">
       <div class="kpi-title">Attendance</div>
       <div class="kpi-val" id="kpiAtt">0.0%</div>
-      <div class="kpi-sub" id="subAtt">
-        present / rostered working days
-      </div>
+      <div class="kpi-sub" id="subAtt">Present / rostered days</div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-title">Punctuality</div>
       <div class="kpi-val" id="kpiPunc">0.0%</div>
-      <div class="kpi-sub" id="subPunc">
-        in on time and no early exit
-      </div>
+      <div class="kpi-sub" id="subPunc">On-time punch-ins</div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-title">Late arrivals</div>
       <div class="kpi-val" id="kpiLate">0.0%</div>
-      <div class="kpi-sub" id="subLate">
-        of judged punch-ins (&gt;10m grace)
-      </div>
+      <div class="kpi-sub" id="subLate">Late punch-ins</div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-title">Early exits</div>
       <div class="kpi-val" id="kpiEarly">0.0%</div>
-      <div class="kpi-sub" id="subEarly">
-        of judged punch-outs
-      </div>
+      <div class="kpi-sub" id="subEarly">Early exits</div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-title">Absenteeism</div>
       <div class="kpi-val" id="kpiAbs">0.0%</div>
-      <div class="kpi-sub" id="subAbs">
-        absent / rostered days
-      </div>
+      <div class="kpi-sub" id="subAbs">Absent / rostered days</div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-title">Leave (SL / CL / PL)</div>
       <div class="kpi-val" id="kpiLeave">0.0%</div>
-      <div class="kpi-sub" id="subLeave">
-        approved leave days
-      </div>
+      <div class="kpi-sub" id="subLeave">Approved leave days</div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-title">Avg Net Paid Days</div>
       <div class="kpi-val" id="kpiPaid">0.0</div>
-      <div class="kpi-sub" id="subPaid">
-        present + paid leaves + weekoffs
-      </div>
+      <div class="kpi-sub">Present + paid leaves + weekoffs</div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-title">Avg hours worked</div>
       <div class="kpi-val" id="kpiHours">0:00</div>
-      <div class="kpi-sub">
-        per present day (hh:mm)
-      </div>
+      <div class="kpi-sub">Per present day (hh:mm)</div>
     </div>
 
   </div>
@@ -513,33 +479,27 @@ tr:hover {
   <div class="charts-grid">
 
     <div class="panel" style="margin-bottom:0">
-
       <div class="panel-hdr">
         <div>
           <h3>Attendance, punctuality &amp; absenteeism</h3>
           <span>Daily trend across uploaded report</span>
         </div>
       </div>
-
       <div class="chart-wrap">
         <canvas id="trendChart"></canvas>
       </div>
-
     </div>
 
     <div class="panel" style="margin-bottom:0">
-
       <div class="panel-hdr">
         <div>
           <h3>Average hours worked per present day</h3>
           <span>Valid In-Out pairs across dates</span>
         </div>
       </div>
-
       <div class="chart-wrap">
         <canvas id="hoursChart"></canvas>
       </div>
-
     </div>
 
   </div>
@@ -547,33 +507,27 @@ tr:hover {
   <div class="charts-grid">
 
     <div class="panel" style="margin-bottom:0">
-
       <div class="panel-hdr">
         <div>
           <h3>Punch-in time vs shift start</h3>
           <span>Distribution of judged punch-ins</span>
         </div>
       </div>
-
       <div class="chart-wrap">
         <canvas id="punchDistChart"></canvas>
       </div>
-
     </div>
 
     <div class="panel" style="margin-bottom:0">
-
       <div class="panel-hdr">
         <div>
           <h3>Leave &amp; absence by date</h3>
-          <span>Leave and absent employee-days by report date</span>
+          <span>Leave and absent employee-days</span>
         </div>
       </div>
-
       <div class="chart-wrap">
         <canvas id="weekdayChart"></canvas>
       </div>
-
     </div>
 
   </div>
@@ -583,16 +537,12 @@ tr:hover {
     <div class="panel-hdr">
       <div>
         <h3>By shift</h3>
-        <span>
-          Shift-wise rostered days, attendance, punctuality &amp; average hours
-        </span>
+        <span>Shift-wise attendance and punctuality summary</span>
       </div>
     </div>
 
     <div class="table-scroll">
-
       <table>
-
         <thead>
           <tr>
             <th>Shift</th>
@@ -614,9 +564,7 @@ tr:hover {
             </td>
           </tr>
         </tbody>
-
       </table>
-
     </div>
 
   </div>
@@ -633,16 +581,12 @@ tr:hover {
     </div>
 
     <p class="register-note">
-      Daily cell mein shift code (A/B/C/G) dikhega.
-      Leave code (SL/CL/PL/C-OFF), OFF ya Absent hone par
-      wahi status dikhega. Remarks mein late days,
-      early exits aur average working hours hain.
+      Daily cells show shift code, leave code, OFF, AR or LWP.
+      Remarks show late days, early exits and average working hours.
     </p>
 
     <div class="table-scroll">
-
       <table id="attendanceRegister">
-
         <thead id="teamHead">
           <tr>
             <th>Employee Code</th>
@@ -658,9 +602,40 @@ tr:hover {
             </td>
           </tr>
         </tbody>
-
       </table>
+    </div>
 
+  </div>
+
+  <div class="panel">
+
+    <div class="panel-hdr">
+      <div>
+        <h3>LWP &amp; Attendance Regularisation Matrix</h3>
+        <span>Employee-wise Loss of Pay and attendance regularisation counts</span>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Employee Code</th>
+            <th>Employee Name</th>
+            <th>Department</th>
+            <th>Total LWP Days</th>
+            <th>Total AR Days</th>
+          </tr>
+        </thead>
+
+        <tbody id="lwpBody">
+          <tr>
+            <td colspan="5" class="empty-cell">
+              Upload attendance report to view LWP and AR counts
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
   </div>
