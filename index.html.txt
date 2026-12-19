@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>Dashboard</title></head>
+<body style="font-family:sans-serif;padding:20px;background:#f1f5f9">
+<div style="max-width:1300px;margin:auto;background:#fff;padding:20px;border-radius:10px">
+<h2>HR & Payroll Attendance Dashboard</h2>
+<p id="status" style="color:green;font-weight:bold">Loading Excel Engine...</p>
+<input type="file" id="f" accept=".xlsx,.xls,.csv" />
+<div id="kpis" style="display:flex;gap:15px;flex-wrap:wrap;margin:20px 0"></div>
+<div style="overflow-x:auto"><table border="1" cellpadding="8" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:13px" id="tbl"></table></div>
+</div>
+<script src="xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
