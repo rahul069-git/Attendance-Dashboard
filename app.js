@@ -160,9 +160,19 @@ function extractMatrix(mx, fileName) {
 
 function populateSelect(id, items, defaultText) {
   var sel = document.getElementById(id);
-  sel.innerHTML = '<option value="ALL">' + defaultText + '</option>';
+  sel.innerHTML = '';
+  var opt0 = document.createElement('option');
+  opt0.value = 'ALL';
+  opt0.textContent = defaultText;
+  sel.appendChild(opt0);
+
   items.sort().forEach(function(val) {
-    if (val && val !== '-') sel.innerHTML += '<option value="' + val + '">' + val + '</option>';
+    if (val && val !== '-') {
+      var opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = val;
+      sel.appendChild(opt);
+    }
   });
 }
 
@@ -182,8 +192,36 @@ function applyFilters() {
   renderDashboard(filtered, fWatch);
 }
 
-function makeBar(pct, color) {
-  return '<div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:' + Math.min(100, pct) + '%;background:' + color + '"></div></div><b>' + pct.toFixed(0) + '%</b></div>';
+function createBarCell(pct, color) {
+  var td = document.createElement('td');
+  var wrap = document.createElement('div');
+  wrap.className = 'bar-cell';
+  var bg = document.createElement('div');
+  bg.className = 'bar-bg';
+  var fill = document.createElement('div');
+  fill.className = 'bar-fill';
+  fill.style.width = Math.min(100, pct) + '%';
+  fill.style.background = color;
+  bg.appendChild(fill);
+  var b = document.createElement('b');
+  b.textContent = pct.toFixed(0) + '%';
+  wrap.appendChild(bg);
+  wrap.appendChild(b);
+  td.appendChild(wrap);
+  return td;
+}
+
+function createTextCell(text, bold, color) {
+  var td = document.createElement('td');
+  if (color) td.style.color = color;
+  if (bold) {
+    var b = document.createElement('b');
+    b.textContent = text;
+    td.appendChild(b);
+  } else {
+    td.textContent = text;
+  }
+  return td;
 }
 
 function renderDashboard(records, fWatch) {
@@ -230,27 +268,3 @@ function renderDashboard(records, fWatch) {
       judged++; e.judged++; s.judged++; d.judged++;
       if (r.isLate) { late++; e.late++; s.late++; }
       if (r.isEarly) { early++; e.early++; s.early++; }
-      if (!r.isLate && !r.isEarly) { onTime++; e.onTime++; s.onTime++; d.onTime++; }
-
-      if (r.diffStart !== null) {
-        if (r.diffStart < -15) buckets[0]++;
-        else if (r.diffStart <= 0) buckets[1]++;
-        else if (r.diffStart <= 15) buckets[2]++;
-        else if (r.diffStart <= 30) buckets[3]++;
-        else if (r.diffStart <= 60) buckets[4]++;
-        else buckets[5]++;
-      }
-
-      if (r.workMins > 0) {
-        totalMins += r.workMins; validHrsDays++;
-        e.mins += r.workMins; e.hrsDays++;
-        s.mins += r.workMins; s.hrsDays++;
-        d.mins += r.workMins; d.hrsDays++;
-      }
-    }
-  });
-
-  var totLeaves = sl + cl + pl;
-  var empArr = Object.values(empMap);
-  var avgPaid = empArr.length ? ((pres + totLeaves + wo) / empArr.length).toFixed(1) : '0.0';
-
