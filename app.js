@@ -1,3 +1,4 @@
+```javascript
 var rawRecords = new Array();
 var chartInstances = {};
 
@@ -5,16 +6,20 @@ document.getElementById('excelInput').addEventListener('change', function(e) {
   var file = e.target.files.item(0);
   if (!file) return;
   if (typeof XLSX === 'undefined') {
-    alert('xlsx.full.min.js not loaded');
+    alert('Error: xlsx.full.min.js missing');
     return;
   }
-  document.getElementById('statusBadge').innerText = 'Processing: ' + file.name;
+  document.getElementById('statusBadge').innerText = 'Processing: ' + file.name + ' ...';
   var reader = new FileReader();
   reader.onload = function(ev) {
-    var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
-    var sheetName = wb.SheetNames.at(0);
-    var rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
-    extractMatrix(rows, file.name);
+    try {
+      var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+      var sheetName = wb.SheetNames.at(0);
+      var rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
+      extractMatrix(rows, file.name);
+    } catch (err) {
+      document.getElementById('statusBadge').innerText = 'Error: ' + err.message;
+    }
   };
   reader.readAsArrayBuffer(file);
 });
@@ -44,7 +49,7 @@ function extractMatrix(mx, fileName) {
     return s.indexOf('punch') !== -1 && s.indexOf('code') !== -1;
   });
   if (hi === -1) {
-    document.getElementById('statusBadge').innerText = 'Error: Invalid Excel Format';
+    document.getElementById('statusBadge').innerText = 'Error: Emp Code ya Punch Type column nahi mila';
     return;
   }
 
@@ -229,7 +234,7 @@ function renderDashboard(records, fWatch) {
   var judged = 0, onTime = 0, late = 0, early = 0, totalMins = 0, validHrsDays = 0;
 
   var dateMap = {}, shiftMap = {}, empMap = {};
-  var buckets = new Array(0, 0, 0, 0, 0, 0);
+  var b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0;
   var wkDays = new Array('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun');
   var wkStats = wkDays.map(function() { return { rost: 0, lv: 0, ab: 0 }; });
 
@@ -259,12 +264,3 @@ function renderDashboard(records, fWatch) {
     rostered++; e.rost++; s.rost++; d.rost++; wk.rost++;
     pres += r.presVal; e.pres += r.presVal; s.pres += r.presVal; d.pres += r.presVal;
     abs += r.absVal; e.abs += r.absVal; s.abs += r.absVal; d.abs += r.absVal; wk.ab += r.absVal;
-
-    if (r.lvType === 'SL') { sl++; e.sl++; s.lv++; wk.lv++; }
-    if (r.lvType === 'CL') { cl++; e.cl++; s.lv++; wk.lv++; }
-    if (r.lvType === 'PL') { pl++; e.pl++; s.lv++; wk.lv++; }
-
-    if (r.isJudged) {
-      judged++; e.judged++; s.judged++; d.judged++;
-      if (r.isLate) { late++; e.late++; s.late++; }
-      if (r.isEarly) { early++; e.early++; s.early++; }
