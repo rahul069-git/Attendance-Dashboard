@@ -1,9 +1,8 @@
-```javascript
-var rawRecords = [];
+var rawRecords = new Array();
 var chartInstances = {};
 
 document.getElementById('excelInput').addEventListener('change', function(e) {
-  var file = e.target.files[0];
+  var file = e.target.files.item(0);
   if (!file) return;
   if (typeof XLSX === 'undefined') {
     alert('xlsx.full.min.js not loaded');
@@ -13,7 +12,8 @@ document.getElementById('excelInput').addEventListener('change', function(e) {
   var reader = new FileReader();
   reader.onload = function(ev) {
     var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
-    var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+    var sheetName = wb.SheetNames.at(0);
+    var rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
     extractMatrix(rows, file.name);
   };
   reader.readAsArrayBuffer(file);
@@ -25,10 +25,10 @@ document.getElementById('excelInput').addEventListener('change', function(e) {
 document.getElementById('filterPerson').addEventListener('input', applyFilters);
 
 function toMin(v) {
-  if (v === '' || v == null) return null;
+  if (v === '' || v === null || v === undefined) return null;
   if (typeof v === 'number') return Math.round(v * 1440);
   var m = String(v).match(/(\d{1,2}):(\d{2})/);
-  return m ? (+m[1] * 60 + +m[2]) : null;
+  return m ? (parseInt(m.at(1), 10) * 60 + parseInt(m.at(2), 10)) : null;
 }
 
 function fmtHours(mins) {
@@ -41,69 +41,71 @@ function fmtHours(mins) {
 function extractMatrix(mx, fileName) {
   var hi = mx.findIndex(function(r) {
     var s = r.join(' ').toLowerCase();
-    return s.includes('punch') && s.includes('code');
+    return s.indexOf('punch') !== -1 && s.indexOf('code') !== -1;
   });
   if (hi === -1) {
     document.getElementById('statusBadge').innerText = 'Error: Invalid Excel Format';
     return;
   }
 
-  var hd = mx[hi].map(function(x) { return String(x).trim(); });
-  var pc = hd.findIndex(function(x) { return x.toLowerCase().includes('punch'); });
-  var cc = hd.findIndex(function(x) { return x.toLowerCase().includes('code'); });
-  var nc = hd.findIndex(function(x) { return x.toLowerCase().includes('name'); });
-  var dc = hd.findIndex(function(x) { return x.toLowerCase().includes('dept'); });
+  var hd = mx.at(hi).map(function(x) { return String(x).trim(); });
+  var pc = hd.findIndex(function(x) { return x.toLowerCase().indexOf('punch') !== -1; });
+  var cc = hd.findIndex(function(x) { return x.toLowerCase().indexOf('code') !== -1; });
+  var nc = hd.findIndex(function(x) { return x.toLowerCase().indexOf('name') !== -1; });
+  var dc = hd.findIndex(function(x) { return x.toLowerCase().indexOf('dept') !== -1; });
   var sc = Math.max(pc, cc, nc, dc) + 1;
 
-  var dateCols = [];
+  var dateCols = new Array();
   for (var c = sc; c < hd.length; c++) {
-    var l = hd[c].toLowerCase();
-    if (l && !l.includes('doj') && !l.includes('dol') && !l.includes('card') && !l.includes('grade') && !l.includes('designation') && !l.includes('total')) {
-      dateCols.push({ idx: c, label: hd[c] });
+    var l = hd.at(c).toLowerCase();
+    if (l && l.indexOf('doj') === -1 && l.indexOf('dol') === -1 && l.indexOf('card') === -1 && l.indexOf('grade') === -1 && l.indexOf('designation') === -1 && l.indexOf('total') === -1) {
+      dateCols.push({ idx: c, label: hd.at(c) });
     }
   }
 
   var mp = {}, lc = '', ln = '', ld = 'General';
   for (var r = hi + 1; r < mx.length; r++) {
-    var rw = mx[r], cv = String(rw[cc] || '').trim(), pt = String(rw[pc] || '').trim().toLowerCase();
+    var rw = mx.at(r);
+    var cv = String(rw.at(cc) || '').trim();
+    var pt = String(rw.at(pc) || '').trim().toLowerCase();
     if (cv) {
       lc = cv;
-      if (nc >= 0 && rw[nc]) ln = String(rw[nc]).trim();
-      if (dc >= 0 && rw[dc]) ld = String(rw[dc]).trim();
+      if (nc >= 0 && rw.at(nc)) ln = String(rw.at(nc)).trim();
+      if (dc >= 0 && rw.at(dc)) ld = String(rw.at(dc)).trim();
     }
     if (!lc || !pt) continue;
     if (!mp[lc]) mp[lc] = { code: lc, name: ln, dept: ld || 'General', rows: {} };
     mp[lc].rows[pt] = rw;
   }
 
-  rawRecords = [];
+  rawRecords = new Array();
   var shiftsSet = new Set(), deptsSet = new Set();
 
   Object.values(mp).forEach(function(emp) {
-    var sRow = emp.rows['shifttime'] || emp.rows['shift time'] || [];
-    var iRow = emp.rows['in'] || [];
-    var oRow = emp.rows['out'] || [];
-    var totRow = emp.rows['total hours'] || emp.rows['work hrs'] || [];
-    var stRow = emp.rows['attendance status'] || emp.rows['status'] || [];
+    var sRow = emp.rows['shifttime'] || emp.rows['shift time'] || new Array();
+    var iRow = emp.rows['in'] || new Array();
+    var oRow = emp.rows['out'] || new Array();
+    var totRow = emp.rows['total hours'] || emp.rows['work hrs'] || new Array();
+    var stRow = emp.rows['attendance status'] || emp.rows['status'] || new Array();
 
     deptsSet.add(emp.dept);
 
     dateCols.forEach(function(dObj, dIndex) {
       var c = dObj.idx;
-      var st = String(stRow[c] || '').trim().toUpperCase();
+      var st = String(stRow.at(c) || '').trim().toUpperCase();
       if (!st) return;
 
-      var shiftStr = String(sRow[c] || 'General').trim() || 'General';
+      var shiftStr = String(sRow.at(c) || 'General').trim() || 'General';
       shiftsSet.add(shiftStr);
 
       var p = shiftStr.split('-');
-      var sa = p.length > 1 ? toMin(p[0]) : null;
-      var sb = p.length > 1 ? toMin(p[1]) : null;
+      var sa = p.length > 1 ? toMin(p.at(0)) : null;
+      var sb = p.length > 1 ? toMin(p.at(1)) : null;
       var night = (sa !== null && sb !== null && sb < sa);
 
-      var im = toMin(iRow[c]);
-      var om = toMin(oRow[c]);
-      var workMins = toMin(totRow[c]);
+      var im = toMin(iRow.at(c));
+      var om = toMin(oRow.at(c));
+      var workMins = toMin(totRow.at(c));
 
       if (!workMins && im !== null && om !== null) {
         var adjO = (night && om < im) ? om + 1440 : om;
@@ -120,11 +122,11 @@ function extractMatrix(mx, fileName) {
         type = 'WORK'; presVal = 0.5; absVal = 0.5; isJudged = true;
       } else if (st === 'A/A' || st === 'A') {
         type = 'WORK'; absVal = 1;
-      } else if (st.includes('SL')) {
+      } else if (st.indexOf('SL') !== -1) {
         type = 'WORK'; lvType = 'SL';
-      } else if (st.includes('CL')) {
+      } else if (st.indexOf('CL') !== -1) {
         type = 'WORK'; lvType = 'CL';
-      } else if (st.includes('PL') || st.includes('L')) {
+      } else if (st.indexOf('PL') !== -1 || st.indexOf('L') !== -1) {
         type = 'WORK'; lvType = 'PL';
       }
 
@@ -173,7 +175,7 @@ function applyFilters() {
   var filtered = rawRecords.filter(function(r) {
     if (fShift !== 'ALL' && r.shift !== fShift) return false;
     if (fDept !== 'ALL' && r.dept !== fDept) return false;
-    if (fPerson && !r.name.toLowerCase().includes(fPerson) && !r.code.toLowerCase().includes(fPerson)) return false;
+    if (fPerson && r.name.toLowerCase().indexOf(fPerson) === -1 && r.code.toLowerCase().indexOf(fPerson) === -1) return false;
     return true;
   });
 
@@ -189,8 +191,8 @@ function renderDashboard(records, fWatch) {
   var judged = 0, onTime = 0, late = 0, early = 0, totalMins = 0, validHrsDays = 0;
 
   var dateMap = {}, shiftMap = {}, empMap = {};
-  var buckets =; // <=-15, -15..0, 0..15, 15..30, 30..60, >60
-  var wkDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  var buckets = new Array(0, 0, 0, 0, 0, 0);
+  var wkDays = new Array('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun');
   var wkStats = wkDays.map(function() { return { rost: 0, lv: 0, ab: 0 }; });
 
   records.forEach(function(r) {
@@ -209,7 +211,7 @@ function renderDashboard(records, fWatch) {
       dateMap[r.dateIdx] = { label: r.dateLabel, rost: 0, pres: 0, abs: 0, judged: 0, onTime: 0, mins: 0, hrsDays: 0 };
     }
     var d = dateMap[r.dateIdx];
-    var wk = wkStats[r.dateIdx % 7];
+    var wk = wkStats.at(r.dateIdx % 7);
 
     if (r.type === 'WO') {
       wo++; e.wo++;
@@ -251,3 +253,4 @@ function renderDashboard(records, fWatch) {
   var totLeaves = sl + cl + pl;
   var empArr = Object.values(empMap);
   var avgPaid = empArr.length ? ((pres + totLeaves + wo) / empArr.length).toFixed(1) : '0.0';
+
