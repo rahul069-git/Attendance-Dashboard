@@ -1,11 +1,15 @@
-/* Attendance Dashboard - complete replacement */
+/* =====================================================
+   ATTENDANCE DASHBOARD
+   LWP + AR + AR/AR + Employee-wise Matrix
+   ===================================================== */
 
 var rawRecords = [];
 var chartInstances = {};
 var uploadedEmployeeCount = 0;
 var uploadedDateLabels = [];
 var uploadedFileName = "";
-var STORAGE_KEY = "attendanceDashboard.savedReport.v2";
+
+var STORAGE_KEY = "attendanceDashboard.savedReport.v3";
 
 (function () {
   "use strict";
@@ -18,11 +22,6 @@ var STORAGE_KEY = "attendanceDashboard.savedReport.v2";
     var file = e.target.files && e.target.files[0];
     if (!file) return;
 
-    if (typeof XLSX === "undefined") {
-      $("statusBadge").textContent = "Error: XLSX library not found";
-      return;
-    }
-
     $("statusBadge").textContent = "Reading: " + file.name;
 
     var reader = new FileReader();
@@ -30,8 +29,7 @@ var STORAGE_KEY = "attendanceDashboard.savedReport.v2";
     reader.onload = function (ev) {
       try {
         var wb = XLSX.read(new Uint8Array(ev.target.result), {
-          type: "array",
-          cellDates: false
+          type: "array"
         });
 
         var matrix = XLSX.utils.sheet_to_json(
@@ -39,7 +37,7 @@ var STORAGE_KEY = "attendanceDashboard.savedReport.v2";
           { header: 1, defval: "", raw: true }
         );
 
-        var parsed = parseMatrix(matrix, file.name);
+        var parsed = parseMatrix(matrix);
 
         if (!parsed.records.length) {
           throw new Error("Attendance records nahi mile.");
@@ -60,8 +58,8 @@ var STORAGE_KEY = "attendanceDashboard.savedReport.v2";
 
       } catch (err) {
         console.error(err);
-        $("statusBadge").textContent =
-          "Upload error: " + err.message;
+        $("statusBadge").textContent = "Upload error: " + err.message;
+        alert("Excel upload error: " + err.message);
       }
     };
 
@@ -80,6 +78,9 @@ var STORAGE_KEY = "attendanceDashboard.savedReport.v2";
 
   restoreReport();
 })();
+
+
+/* ---------- BASIC HELPERS ---------- */
 
 function norm(v) {
   return String(v == null ? "" : v)
@@ -124,6 +125,42 @@ function dateHeader(v) {
     .test(String(v || "").trim());
 }
 
+function unique(values) {
+  return Array.from(new Set(values.filter(Boolean))).sort();
+}
+
+function safeText(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[c];
+  });
+}
+
+function td(value, bold) {
+  var cell = document.createElement("td");
+  cell.innerHTML = bold
+    ? "<b>" + safeText(value) + "</b>"
+    : safeText(value);
+  return cell;
+}
+
+function pct(n, d) {
+  return d ? n / d * 100 : 0;
+}
+
+function setText(id, value) {
+  var el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
+
+/* ---------- ATTENDANCE STATUS ---------- */
+
 function classifyStatus(value) {
   var st = String(value == null ? "" : value)
     .trim()
@@ -139,7 +176,8 @@ function classifyStatus(value) {
       present: 0,
       absent: 0,
       leave: 0,
-      leaveType: ""
+      leaveType: "",
+      regularised: 0
     };
   }
 
@@ -150,7 +188,32 @@ function classifyStatus(value) {
       present: 0,
       absent: 0,
       leave: 0,
-      leaveType: ""
+      leaveType: "",
+      regularised: 0
+    };
+  }
+
+  if (st === "AR" || st === "AR/AR") {
+    return {
+      type: "WORK",
+      code: "AR",
+      present: 1,
+      absent: 0,
+      leave: 0,
+      leaveType: "",
+      regularised: 1
+    };
+  }
+
+  if (st === "LWP") {
+    return {
+      type: "WORK",
+      code: "LWP",
+      present: 0,
+      absent: 1,
+      leave: 0,
+      leaveType: "",
+      regularised: 0
     };
   }
 
@@ -159,13 +222,17 @@ function classifyStatus(value) {
   var absent = 0;
   var leave = 0;
   var leaveType = "";
+  var regularised = 0;
 
   parts.forEach(function (p) {
     var weight = parts.length > 1 ? 1 / parts.length : 1;
 
     if (p === "P") {
       present += weight;
-    } else if (p === "A" || p === "AR") {
+    } else if (p === "AR") {
+      present += weight;
+      regularised = 1;
+    } else if (p === "A") {
       absent += weight;
     } else if (
       ["SL", "CL", "PL", "PLCF", "CO", "C-OFF"].indexOf(p) >= 0
@@ -186,41 +253,43 @@ function classifyStatus(value) {
       present: 0,
       absent: 0,
       leave: 0,
-      leaveType: ""
+      leaveType: "",
+      regularised: 0
     };
   }
 
-  var code = parts.filter(function (p) {
+  var leaveCode = parts.find(function (p) {
     return ["SL", "CL", "PL", "PLCF", "CO", "C-OFF"].indexOf(p) >= 0;
-  })[0];
+  });
 
-  if (!code && absent) code = "A";
-  if (!code && present) code = "P";
+  var code = leaveCode || (
+    regularised ? "AR" : (absent ? "A" : "P")
+  );
+
   if (code === "CO") code = "C-OFF";
 
   return {
     type: "WORK",
-    code: code || st,
+    code: code,
     present: present,
     absent: absent,
     leave: leave,
-    leaveType: leaveType
+    leaveType: leaveType,
+    regularised: regularised
   };
 }
 
-function shiftCode(shift) {
-  var s = String(shift || "")
-    .trim()
-    .toUpperCase()
-    .replace(/\s/g, "");
 
-  if (!s || s === "-" || s === "GENERAL") {
-    return s || "—";
-  }
+/* ---------- SHIFT CODE ---------- */
+
+function shiftCode(shift) {
+  var s = String(shift || "").trim().toUpperCase();
+
+  if (!s || s === "-") return "—";
 
   if (/^[ABCG]$/.test(s)) return s;
 
-  var compact = s.replace(/[–—]/g, "-");
+  var compact = s.replace(/\s/g, "").replace(/[–—]/g, "-");
 
   var map = {
     "07:00-16:00": "A",
@@ -235,17 +304,18 @@ function shiftCode(shift) {
   return map[compact] || String(shift).trim();
 }
 
-function parseMatrix(matrix, fileName) {
+
+/* ---------- EXCEL PARSING ---------- */
+
+function parseMatrix(matrix) {
   if (!matrix || !matrix.length) {
     throw new Error("Selected sheet empty hai.");
   }
 
   var hi = matrix.findIndex(function (row) {
-    var s = (row || [])
-      .map(function (v) {
-        return String(v).toLowerCase();
-      })
-      .join("|");
+    var s = (row || []).map(function (v) {
+      return String(v).toLowerCase();
+    }).join("|");
 
     return s.indexOf("punch") >= 0 && s.indexOf("code") >= 0;
   });
@@ -296,6 +366,7 @@ function parseMatrix(matrix, fileName) {
 
   for (var r = hi + 1; r < matrix.length; r++) {
     var row = matrix[r] || [];
+
     var code = String(
       row[col.code] == null ? "" : row[col.code]
     ).trim();
@@ -346,15 +417,39 @@ function parseMatrix(matrix, fileName) {
         ar[d.index] == null ? "" : ar[d.index]
       ).trim();
 
+      var shiftRaw = String(
+        sr[d.index] == null ? "" : sr[d.index]
+      ).trim();
+
+      var inRaw = String(
+        ir[d.index] == null ? "" : ir[d.index]
+      ).trim();
+
+      var outRaw = String(
+        or[d.index] == null ? "" : or[d.index]
+      ).trim();
+
+      var hasPunchIn = inRaw !== "";
+      var hasPunchOut = outRaw !== "";
+
       var c = classifyStatus(rawStatus);
+
+      // Shift present + status blank + no In/Out punch = LWP.
+      if (!rawStatus && shiftRaw && !hasPunchIn && !hasPunchOut) {
+        c = {
+          type: "WORK",
+          code: "LWP",
+          present: 0,
+          absent: 1,
+          leave: 0,
+          leaveType: "",
+          regularised: 0
+        };
+      }
 
       if (!c || c.type === "OTHER" || c.type === "HOLIDAY") {
         return;
       }
-
-      var shiftRaw = String(
-        sr[d.index] == null ? "" : sr[d.index]
-      ).trim();
 
       var shift = shiftCode(shiftRaw);
       var startEnd = shiftRaw.split("-");
@@ -380,7 +475,13 @@ function parseMatrix(matrix, fileName) {
 
       if (mins === null || mins < 0) mins = 0;
 
-      var judged = c.present > 0 && start !== null && pin !== null;
+      // AR is present but punch-in is missing.
+      // It is not included in punch-in punctuality denominator.
+      var judged = c.present > 0 &&
+        start !== null &&
+        pin !== null &&
+        !c.regularised;
+
       var diff = null;
       var late = false;
       var early = false;
@@ -388,6 +489,9 @@ function parseMatrix(matrix, fileName) {
       if (judged) {
         var adjIn = night && pin < 720 ? pin + 1440 : pin;
         diff = adjIn - start;
+
+        // Punching 10 minutes late se zyada ho tab late.
+        // Early punching is always punctual.
         late = diff > 10;
       }
 
@@ -411,6 +515,7 @@ function parseMatrix(matrix, fileName) {
         absent: c.absent,
         leave: c.leave,
         leaveType: c.leaveType,
+        regularised: c.regularised || 0,
         judged: judged,
         late: late,
         early: early,
@@ -425,15 +530,17 @@ function parseMatrix(matrix, fileName) {
     employeeCount: Object.keys(emps).length,
     dateLabels: dateCols.map(function (d) {
       return d.label;
-    }),
-    fileName: fileName
+    })
   };
 }
+
+
+/* ---------- SAVE / RESTORE DATA ---------- */
 
 function saveReport() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      version: 2,
+      version: 3,
       fileName: uploadedFileName,
       employeeCount: uploadedEmployeeCount,
       dateLabels: uploadedDateLabels,
@@ -442,7 +549,7 @@ function saveReport() {
     }));
   } catch (e) {
     document.getElementById("statusBadge").textContent =
-      "Loaded, but browser storage full. Data may not persist.";
+      "Loaded, but browser storage full.";
   }
 }
 
@@ -466,11 +573,38 @@ function restoreReport() {
     applyFilters();
 
     document.getElementById("statusBadge").textContent =
-      "Restored: " + uploadedFileName +
-      " (" + uploadedEmployeeCount + " employees)";
+      "Restored: " + uploadedFileName;
 
   } catch (e) {
-    console.warn("Saved attendance data could not be restored.", e);
+    console.warn("Saved report restore error:", e);
+  }
+}
+
+
+/* ---------- FILTERS ---------- */
+
+function fillSelect(id, values, label) {
+  var el = document.getElementById(id);
+  var old = el.value;
+
+  el.innerHTML = "";
+
+  var first = document.createElement("option");
+  first.value = "ALL";
+  first.textContent = label;
+  el.appendChild(first);
+
+  values.forEach(function (v) {
+    var option = document.createElement("option");
+    option.value = v;
+    option.textContent = v;
+    el.appendChild(option);
+  });
+
+  if (Array.prototype.some.call(el.options, function (o) {
+    return o.value === old;
+  })) {
+    el.value = old;
   }
 }
 
@@ -488,40 +622,12 @@ function populateFilters() {
   );
 }
 
-function unique(a) {
-  return Array.from(new Set(a.filter(Boolean))).sort();
-}
-
-function fillSelect(id, values, label) {
-  var el = document.getElementById(id);
-  var old = el.value;
-
-  el.innerHTML = "";
-
-  var first = document.createElement("option");
-  first.value = "ALL";
-  first.textContent = label;
-  el.appendChild(first);
-
-  values.forEach(function (v) {
-    var o = document.createElement("option");
-    o.value = v;
-    o.textContent = v;
-    el.appendChild(o);
-  });
-
-  if (Array.prototype.some.call(el.options, function (o) {
-    return o.value === old;
-  })) {
-    el.value = old;
-  }
-}
-
 function applyFilters() {
   var sh = document.getElementById("filterShift").value;
   var dp = document.getElementById("filterDept").value;
   var person = document.getElementById("filterPerson")
     .value.trim().toLowerCase();
+
   var watch = document.getElementById("filterWatch").value;
 
   var filtered = rawRecords.filter(function (r) {
@@ -535,56 +641,8 @@ function applyFilters() {
   renderDash(filtered, watch);
 }
 
-function pct(n, d) {
-  return d ? n / d * 100 : 0;
-}
 
-function setText(id, v) {
-  var e = document.getElementById(id);
-  if (e) e.textContent = v;
-}
-
-function safeText(v) {
-  return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
-    return {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    }[c];
-  });
-}
-
-function td(v, bold) {
-  var x = document.createElement("td");
-  x.innerHTML = bold
-    ? "<b>" + safeText(v) + "</b>"
-    : safeText(v);
-  return x;
-}
-
-function barCell(v, color) {
-  var x = document.createElement("td");
-  var p = Math.max(0, Math.min(100, v));
-
-  x.innerHTML =
-    '<div class="bar-cell">' +
-    '<div class="bar-bg">' +
-    '<div class="bar-fill" style="width:' + p.toFixed(1) +
-    '%;background:' + color + '"></div></div>' +
-    '<b>' + p.toFixed(1) + '%</b></div>';
-
-  return x;
-}
-
-function addRow(body, cells) {
-  var tr = document.createElement("tr");
-  cells.forEach(function (c) {
-    tr.appendChild(c);
-  });
-  body.appendChild(tr);
-}
+/* ---------- DASHBOARD ---------- */
 
 function renderDash(records, watchMode) {
   var totals = {
@@ -598,7 +656,9 @@ function renderDash(records, watchMode) {
     onTime: 0,
     minutes: 0,
     hourDays: 0,
-    weekoff: 0
+    weekoff: 0,
+    lwp: 0,
+    ar: 0
   };
 
   var emps = {};
@@ -612,22 +672,19 @@ function renderDash(records, watchMode) {
         code: r.code,
         name: r.name,
         dept: r.dept,
-        shifts: {},
         roster: 0,
         present: 0,
         absent: 0,
         leave: 0,
-        sl: 0,
-        cl: 0,
-        pl: 0,
-        co: 0,
         judged: 0,
         late: 0,
         early: 0,
         onTime: 0,
         minutes: 0,
         hourDays: 0,
-        weekoff: 0
+        weekoff: 0,
+        lwp: 0,
+        ar: 0
       };
     }
 
@@ -638,8 +695,6 @@ function renderDash(records, watchMode) {
       e.weekoff++;
       return;
     }
-
-    e.shifts[r.shift] = true;
 
     if (!shifts[r.shift]) {
       shifts[r.shift] = {
@@ -682,43 +737,32 @@ function renderDash(records, watchMode) {
       o.leave += r.leave;
     });
 
-    if (r.leaveType === "SL") {
-      totals.sl = (totals.sl || 0) + r.leave;
-      e.sl += r.leave;
-    } else if (r.leaveType === "CL") {
-      totals.cl = (totals.cl || 0) + r.leave;
-      e.cl += r.leave;
-    } else if (r.leaveType === "C-OFF") {
-      totals.co = (totals.co || 0) + r.leave;
-      e.co += r.leave;
-    } else if (r.leave) {
-      totals.pl = (totals.pl || 0) + r.leave;
-      e.pl += r.leave;
+    if (r.statusCode === "LWP") {
+      totals.lwp++;
+      e.lwp++;
+    }
+
+    if (r.regularised) {
+      totals.ar++;
+      e.ar++;
     }
 
     if (r.judged) {
       [totals, e, s, d].forEach(function (o) {
         o.judged++;
+
         if (r.late) o.late++;
-        if (r.early) o.early++;
+        else o.onTime++;
       });
 
-      if (!r.late && !r.early) {
-        totals.onTime++;
-        e.onTime++;
-        s.onTime++;
-      }
+      var x = r.startDifference;
 
-      if (r.startDifference !== null) {
-        var x = r.startDifference;
-
-        if (x < -15) punch[0]++;
-        else if (x <= 0) punch[1]++;
-        else if (x <= 15) punch[2]++;
-        else if (x <= 30) punch[3]++;
-        else if (x <= 60) punch[4]++;
-        else punch[5]++;
-      }
+      if (x < -15) punch[0]++;
+      else if (x <= 0) punch[1]++;
+      else if (x <= 15) punch[2]++;
+      else if (x <= 30) punch[3]++;
+      else if (x <= 60) punch[4]++;
+      else punch[5]++;
     }
 
     if (r.workMinutes > 0 && r.present > 0) {
@@ -754,49 +798,48 @@ function renderDash(records, watchMode) {
     fmtHours(totals.hourDays ? totals.minutes / totals.hourDays : 0)
   );
 
-  setText(
-    "subAtt",
-    totals.present.toFixed(1) +
-    " present days / " + totals.roster + " rostered days"
+  setText("subAtt",
+    totals.present.toFixed(1) + " present days / " +
+    totals.roster + " rostered days"
   );
 
-  setText(
-    "subPunc",
-    totals.onTime + " on-time days / " + totals.judged + " judged days"
+  setText("subPunc",
+    totals.onTime + " on-time punch-ins / " +
+    totals.judged + " judged punch-ins"
   );
 
-  setText(
-    "subLate",
-    totals.late + " late days / " + totals.judged + " judged days"
+  setText("subLate",
+    totals.late + " late punch-ins / " +
+    totals.judged + " judged punch-ins"
   );
 
-  setText(
-    "subEarly",
-    totals.early + " early exits / " + totals.judged + " judged days"
+  setText("subEarly",
+    totals.early + " early exits"
   );
 
-  setText(
-    "subAbs",
-    totals.absent.toFixed(1) +
-    " absent days / " + totals.roster + " rostered days"
+  setText("subAbs",
+    totals.absent.toFixed(1) + " absent days / " +
+    totals.roster + " rostered days"
   );
 
-  setText(
-    "subLeave",
+  setText("subLeave",
     totals.leave.toFixed(1) + " leave days (SL / CL / PL / C-OFF)"
   );
 
-  setText(
-    "subSummary",
+  setText("subSummary",
     list.length + " employees • " +
-    Object.keys(days).length + " dates • " +
+    uploadedDateLabels.length + " dates • " +
     totals.roster + " rostered employee-days loaded"
   );
 
   renderShiftTable(shifts);
   renderTeamTable(list, watchMode, records);
+  renderLwpMatrix(list, records);
   renderCharts(days, punch);
 }
+
+
+/* ---------- SHIFT TABLE ---------- */
 
 function renderShiftTable(shifts) {
   var body = document.getElementById("shiftBody");
@@ -813,20 +856,28 @@ function renderShiftTable(shifts) {
 
   keys.forEach(function (k) {
     var s = shifts[k];
+    var tr = document.createElement("tr");
 
-    addRow(body, [
+    [
       td(s.shift, true),
       td(s.roster),
-      barCell(pct(s.present, s.roster), "#16a34a"),
-      barCell(pct(s.onTime, s.judged), "#2563eb"),
+      td(pct(s.present, s.roster).toFixed(1) + "%"),
+      td(pct(s.onTime, s.judged).toFixed(1) + "%"),
       td(s.late),
       td(s.early),
       td(s.absent.toFixed(1)),
       td(s.leave.toFixed(1)),
       td(fmtHours(s.hourDays ? s.minutes / s.hourDays : 0))
-    ]);
+    ].forEach(function (cell) {
+      tr.appendChild(cell);
+    });
+
+    body.appendChild(tr);
   });
 }
+
+
+/* ---------- EMPLOYEE ATTENDANCE REGISTER ---------- */
 
 function renderTeamTable(employees, watchMode, records) {
   var head = document.getElementById("teamHead");
@@ -835,7 +886,7 @@ function renderTeamTable(employees, watchMode, records) {
   body.innerHTML = "";
   head.innerHTML = "";
 
-  var headerRow = document.createElement("tr");
+  var hr = document.createElement("tr");
 
   ["Employee Code", "Employee Name", "Department"]
     .concat(uploadedDateLabels)
@@ -843,15 +894,14 @@ function renderTeamTable(employees, watchMode, records) {
     .forEach(function (label) {
       var th = document.createElement("th");
       th.textContent = label;
-      headerRow.appendChild(th);
+      hr.appendChild(th);
     });
 
-  head.appendChild(headerRow);
+  head.appendChild(hr);
 
   employees.forEach(function (e) {
     e.attPct = pct(e.present, e.roster);
     e.puncPct = pct(e.onTime, e.judged);
-    e.paid = e.present + e.leave + e.weekoff;
   });
 
   var list = employees.filter(function (e) {
@@ -863,7 +913,7 @@ function renderTeamTable(employees, watchMode, records) {
 
   setText(
     "watchCountText",
-    list.length + " employees shown • attendance-wise daily register"
+    list.length + " employees shown • daily attendance register"
   );
 
   if (!list.length) {
@@ -898,8 +948,8 @@ function renderTeamTable(employees, watchMode, records) {
       td(e.code, true),
       td(e.name),
       td(e.dept)
-    ].forEach(function (x) {
-      tr.appendChild(x);
+    ].forEach(function (cell) {
+      tr.appendChild(cell);
     });
 
     uploadedDateLabels.forEach(function (label, i) {
@@ -913,12 +963,16 @@ function renderTeamTable(employees, watchMode, records) {
 
       var cell = td(val);
 
-      cell.className = "day-cell " +
-        (val === "OFF"
-          ? "off"
-          : (["SL", "CL", "PL", "PLCF", "C-OFF"].indexOf(val) >= 0
-              ? "leave"
-              : (val === "A" ? "absent" : "")));
+      if (val === "OFF") cell.className = "day-cell off";
+      else if (["SL", "CL", "PL", "PLCF", "C-OFF"].indexOf(val) >= 0) {
+        cell.className = "day-cell leave";
+      } else if (val === "A" || val === "LWP") {
+        cell.className = "day-cell absent";
+      } else if (val === "AR") {
+        cell.className = "day-cell regularised";
+      } else {
+        cell.className = "day-cell";
+      }
 
       cell.title = rec
         ? rec.shiftRaw + " | " + rec.dateLabel + " | " + rec.statusCode
@@ -927,19 +981,81 @@ function renderTeamTable(employees, watchMode, records) {
       tr.appendChild(cell);
     });
 
-    tr.appendChild(
-      td(
-        "Late: " + lateDays +
-        " | Early: " + earlyDays +
-        " | Avg: " + avg
-      )
-    );
+    tr.appendChild(td(
+      "Late: " + lateDays +
+      " | Early: " + earlyDays +
+      " | Avg: " + avg
+    ));
 
     frag.appendChild(tr);
   });
 
   body.appendChild(frag);
 }
+
+
+/* ---------- LWP + AR MATRIX ---------- */
+
+function renderLwpMatrix(employees, records) {
+  var body = document.getElementById("lwpBody");
+  if (!body) return;
+
+  body.innerHTML = "";
+
+  var counts = {};
+
+  employees.forEach(function (e) {
+    counts[e.code] = {
+      code: e.code,
+      name: e.name,
+      dept: e.dept,
+      lwp: 0,
+      ar: 0
+    };
+  });
+
+  records.forEach(function (r) {
+    if (!counts[r.code]) return;
+
+    if (r.statusCode === "LWP") {
+      counts[r.code].lwp++;
+    }
+
+    if (r.regularised) {
+      counts[r.code].ar++;
+    }
+  });
+
+  var list = Object.keys(counts).map(function (k) {
+    return counts[k];
+  });
+
+  list.sort(function (a, b) {
+    return b.ar - a.ar ||
+      b.lwp - a.lwp ||
+      a.name.localeCompare(b.name);
+  });
+
+  list.forEach(function (e) {
+    var tr = document.createElement("tr");
+
+    tr.appendChild(td(e.code, true));
+    tr.appendChild(td(e.name));
+    tr.appendChild(td(e.dept));
+    tr.appendChild(td(e.lwp, true));
+    tr.appendChild(td(e.ar, true));
+
+    body.appendChild(tr);
+  });
+
+  if (!list.length) {
+    body.innerHTML =
+      '<tr><td colspan="5" class="empty-cell">No records found</td></tr>';
+  }
+}
+
+
+/* ---------- CHARTS ---------- */
 
 function renderCharts(days, punch) {
   if (typeof Chart === "undefined") return;
@@ -953,7 +1069,7 @@ function renderCharts(days, punch) {
     return d.label;
   });
 
-  function chart(id, type, labs, datasets, extra) {
+  function makeChart(id, type, chartLabels, datasets, extra) {
     var canvas = document.getElementById(id);
     if (!canvas) return;
 
@@ -964,7 +1080,7 @@ function renderCharts(days, punch) {
     chartInstances[id] = new Chart(canvas.getContext("2d"), {
       type: type,
       data: {
-        labels: labs,
+        labels: chartLabels,
         datasets: datasets
       },
       options: Object.assign({
@@ -988,7 +1104,7 @@ function renderCharts(days, punch) {
     });
   }
 
-  chart("trendChart", "line", labels, [
+  makeChart("trendChart", "line", labels, [
     {
       label: "Attendance %",
       data: ordered.map(function (d) {
@@ -1027,7 +1143,7 @@ function renderCharts(days, punch) {
     }
   });
 
-  chart("hoursChart", "bar", labels, [
+  makeChart("hoursChart", "bar", labels, [
     {
       label: "Average hours per present day",
       data: ordered.map(function (d) {
@@ -1037,26 +1153,24 @@ function renderCharts(days, punch) {
     }
   ]);
 
-  chart(
-    "punchDistChart",
-    "bar",
-    [
-      "15+ min early",
-      "0-15 min early",
-      "0-15 min late",
-      "16-30 min late",
-      "31-60 min late",
-      "60+ min late"
-    ],
-    [{
+  makeChart("punchDistChart", "bar", [
+    "15+ min early",
+    "0-15 min early",
+    "0-15 min late",
+    "16-30 min late",
+    "31-60 min late",
+    "60+ min late"
+  ], [
+    {
       label: "Punch-in count",
       data: punch,
       backgroundColor: "#0d9488"
-    }],
-    { indexAxis: "y" }
-  );
+    }
+  ], {
+    indexAxis: "y"
+  });
 
-  chart("weekdayChart", "line", labels, [
+  makeChart("weekdayChart", "line", labels, [
     {
       label: "Leave days",
       data: ordered.map(function (d) {
