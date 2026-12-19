@@ -1,204 +1,222 @@
+
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Attendance &amp; Punctuality Analytics</title>
+<title>HR &amp; Payroll Quality Dashboard</title>
 <style>
-  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-  body { background: #f3f4f6; color: #1f2937; margin: 0; padding: 0; }
-  .topbar { background: #1e293b; color: #fff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-  .topbar h1 { margin: 0; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
-  .badge-pill { background: #334155; padding: 4px 10px; border-radius: 6px; font-size: 12px; color: #93c5fd; }
-  .upload-btn { background: #2563eb; color: #fff; padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-block; }
-  .upload-btn input { display: none; }
-  .subnav { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 0 24px; display: flex; gap: 24px; font-size: 13px; color: #6b7280; }
-  .subnav div { padding: 12px 0; cursor: pointer; }
-  .subnav .active { color: #2563eb; font-weight: 600; border-bottom: 2px solid #2563eb; }
-  .container { max-width: 1440px; margin: 0 auto; padding: 20px 24px; }
-  .header-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
-  .header-row h2 { margin: 0 0 4px 0; font-size: 20px; color: #111827; }
-  .header-row p { margin: 0; font-size: 12px; color: #6b7280; }
-  .print-btn { background: #fff; border: 1px solid #d1d5db; padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
-  .filter-bar { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 20px; }
-  .f-group { display: flex; flex-direction: column; gap: 4px; }
-  .f-group label { font-size: 11px; color: #6b7280; font-weight: 500; }
-  .f-group select, .f-group input { border: 1px solid #d1d5db; border-radius: 5px; padding: 6px 10px; font-size: 13px; background: #fff; min-width: 150px; }
-  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 20px; }
-  .kpi-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px 20px; }
-  .kpi-title { font-size: 12px; color: #6b7280; font-weight: 500; margin-bottom: 6px; }
-  .kpi-val { font-size: 28px; font-weight: 700; color: #111827; margin-bottom: 6px; }
-  .kpi-sub { font-size: 11px; color: #6b7280; line-height: 1.4; }
-  .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 16px; margin-bottom: 20px; }
-  .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 18px 20px; margin-bottom: 20px; }
-  .panel-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-  .panel-hdr h3 { margin: 0; font-size: 15px; color: #111827; }
-  .panel-hdr span { font-size: 11px; color: #6b7280; }
-  .chart-wrap { height: 240px; position: relative; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
-  th { color: #6b7280; font-weight: 600; padding: 10px 8px; border-bottom: 1px solid #e5e7eb; white-space: nowrap; }
-  td { padding: 10px 8px; border-bottom: 1px solid #f3f4f6; white-space: nowrap; vertical-align: middle; }
-  tr:hover { background: #f9fafb; }
-  .bar-cell { display: flex; align-items: center; gap: 8px; }
-  .bar-bg { width: 55px; height: 6px; background: #e5e7eb; border-radius: 4px; overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: 4px; }
-  .pill-warn { background: #fef3c7; color: #92400e; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
-  @media print { .topbar, .subnav, .filter-bar, .print-btn { display: none; } }
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f3f4f6;color:#1f2937}
+.topbar{background:#1e293b;color:white;padding:12px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.topbar h1{font-size:16px;margin:0}
+.badge-pill{background:#334155;color:#93c5fd;padding:5px 10px;border-radius:5px;font-size:11px}
+.upload-btn{background:#2563eb;color:white;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px}
+.upload-btn input{display:none}
+.subnav{background:white;border-bottom:1px solid #ddd;padding:0 24px;display:flex;gap:24px;font-size:13px;color:#6b7280;overflow:auto}
+.subnav div{padding:12px 0;white-space:nowrap}
+.subnav .active{color:#2563eb;border-bottom:2px solid #2563eb;font-weight:bold}
+.container{max-width:1440px;margin:auto;padding:20px 24px}
+.header-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.header-row h2{font-size:20px;margin:0 0 5px}
+.header-row p{font-size:12px;color:#6b7280;margin:0}
+.print-btn{background:white;border:1px solid #ddd;padding:8px 14px;border-radius:5px;cursor:pointer}
+.filter-bar{background:white;border:1px solid #e5e7eb;border-radius:8px;padding:14px;display:flex;flex-wrap:wrap;gap:16px;margin-bottom:20px}
+.f-group{display:flex;flex-direction:column;gap:5px}
+.f-group label{font-size:11px;color:#6b7280}
+.f-group select,.f-group input{padding:8px;border:1px solid #d1d5db;border-radius:5px;min-width:150px}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px}
+.kpi-card,.panel{background:white;border:1px solid #e5e7eb;border-radius:8px;padding:16px}
+.kpi-title{font-size:12px;color:#6b7280}
+.kpi-val{font-size:27px;font-weight:bold;margin:7px 0;color:#111827}
+.kpi-sub{font-size:11px;color:#6b7280}
+.charts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px;margin-bottom:20px}
+.panel-hdr{margin-bottom:14px}
+.panel-hdr h3{font-size:15px;margin:0 0 5px}
+.panel-hdr span{font-size:11px;color:#6b7280}
+.chart-wrap{height:240px;position:relative}
+table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
+th{color:#6b7280;font-weight:600;padding:10px 8px;border-bottom:1px solid #ddd;white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid #eee;white-space:nowrap}
+tr:hover{background:#f9fafb}
+.bar-cell{display:flex;align-items:center;gap:7px}
+.bar-bg{width:55px;height:6px;background:#e5e7eb;border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px}
+@media(max-width:640px){.container{padding:12px}.topbar{padding:12px}.subnav{padding:0 12px}}
+@media print{.topbar,.subnav,.filter-bar,.print-btn{display:none!important}.container{max-width:none;padding:0}.panel,.kpi-card{break-inside:avoid}}
 </style>
 </head>
 <body>
 
 <div class="topbar">
-  <h1>HR &amp; Payroll Quality Dashboard <span class="badge-pill" id="statusBadge">Ready: Upload Excel Report</span></h1>
-  <label class="upload-btn">Upload reports <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" /></label>
+<h1>HR &amp; Payroll Quality Dashboard
+<span class="badge-pill" id="statusBadge">Ready: Upload Excel Report</span>
+</h1>
+<label class="upload-btn">Upload reports
+<input type="file" id="excelInput" accept=".xlsx,.xls,.csv">
+</label>
 </div>
 
 <div class="subnav">
-  <div>Daily review</div>
-  <div>Team performance</div>
-  <div class="active">Attendance &amp; punctuality</div>
-  <div>Payroll summary</div>
+<div>Daily review</div>
+<div>Team performance</div>
+<div class="active">Attendance &amp; punctuality</div>
+<div>Payroll summary</div>
 </div>
 
 <div class="container">
-  <div class="header-row">
-    <div>
-      <h2>Attendance &amp; punctuality</h2>
-      <p id="subSummary">Upload your biometric report to load team attendance, shift breakdown and punctuality metrics</p>
-    </div>
-    <button class="print-btn" onclick="window.print()">Print / save as PDF</button>
-  </div>
 
-  <div class="filter-bar">
-    <div class="f-group">
-      <label>Shift</label>
-      <select id="filterShift"><option value="ALL">All Shifts</option></select>
-    </div>
-    <div class="f-group">
-      <label>Department</label>
-      <select id="filterDept"><option value="ALL">All Departments</option></select>
-    </div>
-    <div class="f-group">
-      <label>Person(s) / Search</label>
-      <input type="text" id="filterPerson" placeholder="All people (type name/code)..." />
-    </div>
-    <div class="f-group">
-      <label>Status View</label>
-      <select id="filterWatch">
-        <option value="ALL">All Employees</option>
-        <option value="WATCH">To Watch (Punc &lt; 50% or Att &lt; 80%)</option>
-      </select>
-    </div>
-  </div>
-
-  <div class="kpi-grid">
-    <div class="kpi-card">
-      <div class="kpi-title">Attendance</div>
-      <div class="kpi-val" id="kpiAtt">0.0%</div>
-      <div class="kpi-sub" id="subAtt">present / rostered working days</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-title">Punctuality</div>
-      <div class="kpi-val" id="kpiPunc">0.0%</div>
-      <div class="kpi-sub" id="subPunc">in on time and no early exit</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-title">Late arrivals</div>
-      <div class="kpi-val" id="kpiLate">0.0%</div>
-      <div class="kpi-sub" id="subLate">of judged punch-ins (&gt;10m grace)</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-title">Early exits</div>
-      <div class="kpi-val" id="kpiEarly">0.0%</div>
-      <div class="kpi-sub" id="subEarly">of judged punch-outs</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-title">Absenteeism</div>
-      <div class="kpi-val" id="kpiAbs">0.0%</div>
-      <div class="kpi-sub" id="subAbs">absent (LOP) / rostered days</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-title">Leave (SL / CL / PL)</div>
-      <div class="kpi-val" id="kpiLeave">0.0%</div>
-      <div class="kpi-sub" id="subLeave">approved leave days</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-title">Avg Net Paid Days</div>
-      <div class="kpi-val" id="kpiPaid">0.0</div>
-      <div class="kpi-sub" id="subPaid">present + paid leaves + weekoffs</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-title">Avg hours worked</div>
-      <div class="kpi-val" id="kpiHours">0:00</div>
-      <div class="kpi-sub">per present day (hh:mm)</div>
-    </div>
-  </div>
-
-  <div class="charts-grid">
-    <div class="panel" style="margin-bottom:0">
-      <div class="panel-hdr">
-        <div><h3>Attendance, punctuality &amp; absenteeism</h3><span>Daily trend across uploaded report</span></div>
-      </div>
-      <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
-    </div>
-    <div class="panel" style="margin-bottom:0">
-      <div class="panel-hdr">
-        <div><h3>Average hours worked per present day</h3><span>Valid In-Out pairs across dates</span></div>
-      </div>
-      <div class="chart-wrap"><canvas id="hoursChart"></canvas></div>
-    </div>
-  </div>
-
-  <div class="charts-grid">
-    <div class="panel" style="margin-bottom:0">
-      <div class="panel-hdr">
-        <div><h3>Punch-in time vs shift start</h3><span>Distribution of judged punch-ins</span></div>
-      </div>
-      <div class="chart-wrap"><canvas id="punchDistChart"></canvas></div>
-    </div>
-    <div class="panel" style="margin-bottom:0">
-      <div class="panel-hdr">
-        <div><h3>Leave &amp; absence by weekday</h3><span>% of rostered days by day of week</span></div>
-      </div>
-      <div class="chart-wrap"><canvas id="weekdayChart"></canvas></div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="panel-hdr">
-      <div><h3>By shift</h3><span>Shift-wise rostered days, attendance, punctuality &amp; average hours</span></div>
-    </div>
-    <div style="overflow-x:auto">
-      <table>
-        <thead>
-          <tr>
-            <th>Shift</th><th>Rostered days</th><th>Attendance</th><th>Punctuality</th>
-            <th>Late arrivals</th><th>Early exits</th><th>Absent days</th><th>Leave days</th><th>Avg hours</th>
-          </tr>
-        </thead>
-        <tbody id="shiftBody"><tr><td colspan="9" style="color:#9ca3af;text-align:center;padding:20px">Upload report to view shift summary</td></tr></tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="panel-hdr">
-      <div><h3>Team scorecard</h3><span id="watchCountText">Detailed employee payroll, attendance, punctuality &amp; remarks</span></div>
-    </div>
-    <div style="overflow-x:auto">
-      <table>
-        <thead>
-          <tr>
-            <th>Code</th><th>Name</th><th>Department</th><th>Shift</th><th>Rostered</th>
-            <th>Attendance</th><th>Punctuality</th><th>Late days</th><th>Early exits</th>
-            <th>SL / CL / PL</th><th>Leave days</th><th>Absent days</th><th>Paid Days</th><th>Avg Hrs</th><th>Remarks</th>
-          </tr>
-        </thead>
-        <tbody id="teamBody"><tr><td colspan="15" style="color:#9ca3af;text-align:center;padding:25px">Upload report to view team scorecard</td></tr></tbody>
-      </table>
-    </div>
-  </div>
+<div class="header-row">
+<div>
+<h2>Attendance &amp; punctuality</h2>
+<p id="subSummary">Upload your biometric report to load attendance and punctuality metrics</p>
 </div>
+<button class="print-btn" onclick="window.print()">Print / save as PDF</button>
+</div>
+
+<div class="filter-bar">
+<div class="f-group">
+<label>Shift</label>
+<select id="filterShift"><option value="ALL">All Shifts</option></select>
+</div>
+<div class="f-group">
+<label>Department</label>
+<select id="filterDept"><option value="ALL">All Departments</option></select>
+</div>
+<div class="f-group">
+<label>Person / Search</label>
+<input id="filterPerson" placeholder="Type employee name or code">
+</div>
+<div class="f-group">
+<label>Status View</label>
+<select id="filterWatch">
+<option value="ALL">All Employees</option>
+<option value="WATCH">Employees to Watch</option>
+</select>
+</div>
+</div>
+
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-title">Attendance</div>
+<div class="kpi-val" id="kpiAtt">0.0%</div>
+<div class="kpi-sub" id="subAtt">Present / rostered days</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-title">Punctuality</div>
+<div class="kpi-val" id="kpiPunc">0.0%</div>
+<div class="kpi-sub" id="subPunc">On-time punch-ins</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-title">Late Arrivals</div>
+<div class="kpi-val" id="kpiLate">0.0%</div>
+<div class="kpi-sub" id="subLate">Late punch-ins</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-title">Early Exits</div>
+<div class="kpi-val" id="kpiEarly">0.0%</div>
+<div class="kpi-sub" id="subEarly">Early exits</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-title">Absenteeism</div>
+<div class="kpi-val" id="kpiAbs">0.0%</div>
+<div class="kpi-sub" id="subAbs">Absent days</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-title">Leave</div>
+<div class="kpi-val" id="kpiLeave">0.0%</div>
+<div class="kpi-sub" id="subLeave">Leave days</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-title">Avg Net Paid Days</div>
+<div class="kpi-val" id="kpiPaid">0.0</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-title">Avg Hours Worked</div>
+<div class="kpi-val" id="kpiHours">0:00</div>
+</div>
+</div>
+
+<div class="charts-grid">
+<div class="panel">
+<div class="panel-hdr">
+<h3>Attendance, punctuality &amp; absenteeism</h3>
+<span>Daily trend across uploaded report</span>
+</div>
+<div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+</div>
+<div class="panel">
+<div class="panel-hdr">
+<h3>Average hours worked per present day</h3>
+<span>Valid In-Out pairs across dates</span>
+</div>
+<div class="chart-wrap"><canvas id="hoursChart"></canvas></div>
+</div>
+</div>
+
+<div class="charts-grid">
+<div class="panel">
+<div class="panel-hdr">
+<h3>Punch-in time vs shift start</h3>
+<span>Distribution of judged punch-ins</span>
+</div>
+<div class="chart-wrap"><canvas id="punchDistChart"></canvas></div>
+</div>
+<div class="panel">
+<div class="panel-hdr">
+<h3>Leave &amp; absence by date</h3>
+<span>Leave and absent employee-days</span>
+</div>
+<div class="chart-wrap"><canvas id="weekdayChart"></canvas></div>
+</div>
+</div>
+
+<div class="panel" style="margin-bottom:20px">
+<div class="panel-hdr">
+<h3>By Shift</h3>
+<span>Shift-wise attendance and punctuality</span>
+</div>
+<div style="overflow-x:auto">
+<table>
+<thead>
+<tr>
+<th>Shift</th><th>Rostered Days</th><th>Attendance</th>
+<th>Punctuality</th><th>Late Arrivals</th><th>Early Exits</th>
+<th>Absent Days</th><th>Leave Days</th><th>Avg Hours</th>
+</tr>
+</thead>
+<tbody id="shiftBody">
+<tr><td colspan="9">Upload report to view shift summary</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div class="panel">
+<div class="panel-hdr">
+<h3>Team Scorecard</h3>
+<span id="watchCountText">Employee-wise attendance report</span>
+</div>
+<div style="overflow-x:auto">
+<table>
+<thead>
+<tr>
+<th>Code</th><th>Name</th><th>Department</th><th>Shift</th>
+<th>Rostered</th><th>Attendance</th><th>Punctuality</th>
+<th>Late Days</th><th>Early Exits</th><th>SL / CL / PL</th>
+<th>Leave Days</th><th>Absent Days</th><th>Paid Days</th>
+<th>Avg Hours</th><th>Remarks</th>
+</tr>
+</thead>
+<tbody id="teamBody">
+<tr><td colspan="15">Upload report to view employee scorecard</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+</div>
+
 <script src="xlsx.full.min.js"></script>
 <script src="chart.min.js"></script>
 <script src="app.js"></script>
