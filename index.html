@@ -1,60 +1,57 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HR &amp; Payroll Quality Dashboard</title>
+<title>Attendance &amp; Punctuality Dashboard</title>
 
 <style>
 * {
   box-sizing: border-box;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: Arial, Helvetica, sans-serif;
 }
 
 body {
+  margin: 0;
   background: #f3f4f6;
   color: #1f2937;
-  margin: 0;
 }
 
 .topbar {
   background: #1e293b;
   color: white;
-  padding: 12px 24px;
+  padding: 13px 22px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
 
 .topbar h1 {
+  font-size: 17px;
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .badge-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 4px 9px;
+  border-radius: 5px;
   background: #334155;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  color: #93c5fd;
+  color: #bfdbfe;
+  font-size: 11px;
+  font-weight: normal;
 }
 
 .upload-btn {
   background: #2563eb;
   color: white;
-  padding: 7px 14px;
+  padding: 8px 14px;
   border-radius: 6px;
-  font-size: 13px;
-  font-weight: 500;
   cursor: pointer;
-  display: inline-block;
+  font-size: 13px;
 }
 
 .upload-btn input {
@@ -62,101 +59,97 @@ body {
 }
 
 .subnav {
-  background: white;
-  border-bottom: 1px solid #e5e7eb;
-  padding: 0 24px;
   display: flex;
   gap: 24px;
-  font-size: 13px;
+  padding: 0 22px;
+  background: white;
+  border-bottom: 1px solid #e5e7eb;
   color: #6b7280;
+  font-size: 13px;
   overflow-x: auto;
 }
 
 .subnav div {
-  padding: 12px 0;
+  padding: 13px 0;
   white-space: nowrap;
 }
 
 .subnav .active {
   color: #2563eb;
-  font-weight: 600;
   border-bottom: 2px solid #2563eb;
+  font-weight: 600;
 }
 
 .container {
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 20px 24px;
+  max-width: 1800px;
+  margin: auto;
+  padding: 20px;
 }
 
 .header-row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 16px;
+  gap: 12px;
   flex-wrap: wrap;
-  gap: 10px;
+  margin-bottom: 16px;
 }
 
 .header-row h2 {
-  margin: 0 0 4px;
-  font-size: 20px;
-  color: #111827;
+  margin: 0 0 5px;
+  font-size: 21px;
 }
 
 .header-row p {
+  color: #6b7280;
   margin: 0;
   font-size: 12px;
-  color: #6b7280;
 }
 
 .print-btn {
   background: white;
   border: 1px solid #d1d5db;
-  padding: 7px 14px;
   border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 8px 13px;
   cursor: pointer;
 }
 
 .filter-bar {
-  background: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 12px 16px;
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
-  align-items: center;
+  align-items: end;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+  padding: 15px;
   margin-bottom: 20px;
 }
 
 .f-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .f-group label {
-  font-size: 11px;
+  font-size: 12px;
   color: #6b7280;
-  font-weight: 500;
 }
 
 .f-group select,
 .f-group input {
+  min-width: 170px;
   border: 1px solid #d1d5db;
-  border-radius: 5px;
-  padding: 6px 10px;
-  font-size: 13px;
   background: white;
-  min-width: 150px;
+  border-radius: 6px;
+  padding: 9px;
+  font-size: 13px;
 }
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   gap: 16px;
   margin-bottom: 20px;
 }
@@ -164,43 +157,43 @@ body {
 .kpi-card {
   background: white;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 16px 20px;
+  border-radius: 9px;
+  padding: 18px 20px;
+  min-width: 0;
 }
 
 .kpi-title {
-  font-size: 12px;
   color: #6b7280;
-  font-weight: 500;
-  margin-bottom: 6px;
+  font-size: 13px;
+  margin-bottom: 9px;
 }
 
 .kpi-val {
-  font-size: 28px;
+  font-size: 31px;
   font-weight: 700;
   color: #111827;
-  margin-bottom: 6px;
+  margin-bottom: 9px;
 }
 
 .kpi-sub {
-  font-size: 11px;
   color: #6b7280;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .charts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .panel {
   background: white;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 18px 20px;
-  margin-bottom: 20px;
+  border-radius: 9px;
+  padding: 18px;
+  margin-bottom: 18px;
   min-width: 0;
 }
 
@@ -208,64 +201,64 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   margin-bottom: 14px;
 }
 
 .panel-hdr h3 {
-  margin: 0;
   font-size: 15px;
+  margin: 0 0 4px;
   color: #111827;
 }
 
 .panel-hdr span {
-  font-size: 11px;
   color: #6b7280;
+  font-size: 11px;
 }
 
 .chart-wrap {
-  height: 240px;
+  height: 245px;
   position: relative;
 }
 
 .table-scroll {
   overflow: auto;
-  max-width: 100%;
+  width: 100%;
 }
 
 table {
-  width: 100%;
   border-collapse: collapse;
+  width: 100%;
   font-size: 12px;
   text-align: left;
 }
 
 th {
-  color: #6b7280;
-  font-weight: 600;
-  padding: 10px 8px;
-  border-bottom: 1px solid #e5e7eb;
-  white-space: nowrap;
-  background: #f9fafb;
   position: sticky;
   top: 0;
   z-index: 1;
+  background: #f8fafc;
+  color: #64748b;
+  font-weight: 600;
+  padding: 11px 9px;
+  border-bottom: 1px solid #e5e7eb;
+  white-space: nowrap;
 }
 
 td {
-  padding: 10px 8px;
-  border-bottom: 1px solid #f3f4f6;
+  padding: 10px 9px;
+  border-bottom: 1px solid #eef0f2;
   white-space: nowrap;
-  vertical-align: middle;
 }
 
-tr:hover {
-  background: #f9fafb;
+tbody tr:hover {
+  background: #f8fafc;
 }
 
 .day-cell {
+  min-width: 52px;
   text-align: center;
   font-weight: 600;
-  min-width: 54px;
 }
 
 .day-cell.off {
@@ -289,9 +282,9 @@ tr:hover {
 }
 
 .empty-cell {
-  color: #9ca3af;
+  padding: 24px;
   text-align: center;
-  padding: 25px;
+  color: #9ca3af;
 }
 
 .register-note {
@@ -300,17 +293,9 @@ tr:hover {
   margin: 0 0 12px;
 }
 
-@media(max-width:640px) {
-  .container {
-    padding: 14px;
-  }
-
-  .topbar {
-    padding: 12px 14px;
-  }
-
-  .subnav {
-    padding: 0 14px;
+@media (max-width: 850px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -349,82 +334,69 @@ tr:hover {
 
 <body>
 
-<div class="topbar">
-
+<header class="topbar">
   <h1>
     HR &amp; Payroll Quality Dashboard
-    <span class="badge-pill" id="statusBadge">
-      Ready: Upload Excel Report
-    </span>
+    <span class="badge-pill" id="statusBadge">Ready: Upload Excel Report</span>
   </h1>
 
   <label class="upload-btn">
     Upload reports
-    <input type="file" id="excelInput" accept=".xlsx,.xls,.csv">
+    <input type="file" id="excelInput" accept=".xlsx,.xls">
   </label>
+</header>
 
-</div>
-
-<div class="subnav">
+<nav class="subnav">
   <div>Daily review</div>
   <div>Team performance</div>
   <div class="active">Attendance &amp; punctuality</div>
   <div>Payroll summary</div>
-</div>
+</nav>
 
-<div class="container">
+<main class="container">
 
   <div class="header-row">
     <div>
       <h2>Attendance &amp; punctuality</h2>
-      <p id="subSummary">
-        Upload your biometric report to load attendance data.
-      </p>
+      <p id="subSummary">Upload Excel report to view attendance.</p>
     </div>
-
     <button class="print-btn" onclick="window.print()">
       Print / save as PDF
     </button>
   </div>
 
-  <div class="filter-bar">
+  <section class="filter-bar">
 
     <div class="f-group">
-      <label>Shift</label>
+      <label for="filterShift">Shift</label>
       <select id="filterShift">
         <option value="ALL">All Shifts</option>
       </select>
     </div>
 
     <div class="f-group">
-      <label>Department</label>
+      <label for="filterDept">Department</label>
       <select id="filterDept">
         <option value="ALL">All Departments</option>
       </select>
     </div>
 
     <div class="f-group">
-      <label>Person(s) / Search</label>
-      <input
-        type="text"
-        id="filterPerson"
-        placeholder="Search employee name/code..."
-      >
+      <label for="filterPerson">Person(s) / Search</label>
+      <input id="filterPerson" type="text" placeholder="Search employee...">
     </div>
 
     <div class="f-group">
-      <label>Status View</label>
+      <label for="filterWatch">Status View</label>
       <select id="filterWatch">
         <option value="ALL">All Employees</option>
-        <option value="WATCH">
-          To Watch (Punctuality below 50% or Attendance below 80%)
-        </option>
+        <option value="WATCH">To Watch</option>
       </select>
     </div>
 
-  </div>
+  </section>
 
-  <div class="kpi-grid">
+  <section class="kpi-grid">
 
     <div class="kpi-card">
       <div class="kpi-title">Attendance</div>
@@ -447,13 +419,25 @@ tr:hover {
     <div class="kpi-card">
       <div class="kpi-title">Early exits</div>
       <div class="kpi-val" id="kpiEarly">0.0%</div>
-      <div class="kpi-sub" id="subEarly">Early exits</div>
+      <div class="kpi-sub" id="subEarly">Early exit count</div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-title">Absenteeism</div>
       <div class="kpi-val" id="kpiAbs">0.0%</div>
       <div class="kpi-sub" id="subAbs">Absent / rostered days</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-title">LWP Days</div>
+      <div class="kpi-val" id="kpiLwp">0.0</div>
+      <div class="kpi-sub" id="subLwp">Total Loss of Pay days</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-title">AR Days</div>
+      <div class="kpi-val" id="kpiAR">0</div>
+      <div class="kpi-sub" id="subAR">Attendance regularisation days</div>
     </div>
 
     <div class="kpi-card">
@@ -474,15 +458,15 @@ tr:hover {
       <div class="kpi-sub">Per present day (hh:mm)</div>
     </div>
 
-  </div>
+  </section>
 
-  <div class="charts-grid">
+  <section class="charts-grid">
 
-    <div class="panel" style="margin-bottom:0">
+    <div class="panel">
       <div class="panel-hdr">
         <div>
           <h3>Attendance, punctuality &amp; absenteeism</h3>
-          <span>Daily trend across uploaded report</span>
+          <span>Daily attendance trend</span>
         </div>
       </div>
       <div class="chart-wrap">
@@ -490,11 +474,11 @@ tr:hover {
       </div>
     </div>
 
-    <div class="panel" style="margin-bottom:0">
+    <div class="panel">
       <div class="panel-hdr">
         <div>
-          <h3>Average hours worked per present day</h3>
-          <span>Valid In-Out pairs across dates</span>
+          <h3>Average hours worked</h3>
+          <span>Average working hours per present day</span>
         </div>
       </div>
       <div class="chart-wrap">
@@ -502,15 +486,11 @@ tr:hover {
       </div>
     </div>
 
-  </div>
-
-  <div class="charts-grid">
-
-    <div class="panel" style="margin-bottom:0">
+    <div class="panel">
       <div class="panel-hdr">
         <div>
           <h3>Punch-in time vs shift start</h3>
-          <span>Distribution of judged punch-ins</span>
+          <span>Early and late punch-in distribution</span>
         </div>
       </div>
       <div class="chart-wrap">
@@ -518,11 +498,11 @@ tr:hover {
       </div>
     </div>
 
-    <div class="panel" style="margin-bottom:0">
+    <div class="panel">
       <div class="panel-hdr">
         <div>
           <h3>Leave &amp; absence by date</h3>
-          <span>Leave and absent employee-days</span>
+          <span>Daily leave and absence</span>
         </div>
       </div>
       <div class="chart-wrap">
@@ -530,10 +510,9 @@ tr:hover {
       </div>
     </div>
 
-  </div>
+  </section>
 
-  <div class="panel">
-
+  <section class="panel">
     <div class="panel-hdr">
       <div>
         <h3>By shift</h3>
@@ -556,37 +535,28 @@ tr:hover {
             <th>Avg hours</th>
           </tr>
         </thead>
-
         <tbody id="shiftBody">
-          <tr>
-            <td colspan="9" class="empty-cell">
-              Upload report to view shift summary
-            </td>
-          </tr>
+          <tr><td colspan="9" class="empty-cell">Upload report to view data</td></tr>
         </tbody>
       </table>
     </div>
+  </section>
 
-  </div>
-
-  <div class="panel">
-
+  <section class="panel">
     <div class="panel-hdr">
       <div>
         <h3>Employee Attendance Register</h3>
-        <span id="watchCountText">
-          Employee-wise daily shift/status register
-        </span>
+        <span id="watchCountText">Daily shift and status by employee</span>
       </div>
     </div>
 
     <p class="register-note">
-      Daily cells show shift code, leave code, OFF, AR or LWP.
-      Remarks show late days, early exits and average working hours.
+      Cells display shift code, OFF, leave code, AR or LWP.
+      Remarks display late days, early exits and average working hours.
     </p>
 
     <div class="table-scroll">
-      <table id="attendanceRegister">
+      <table>
         <thead id="teamHead">
           <tr>
             <th>Employee Code</th>
@@ -594,25 +564,18 @@ tr:hover {
             <th>Department</th>
           </tr>
         </thead>
-
         <tbody id="teamBody">
-          <tr>
-            <td colspan="20" class="empty-cell">
-              Upload report to view attendance register
-            </td>
-          </tr>
+          <tr><td colspan="20" class="empty-cell">Upload report to view data</td></tr>
         </tbody>
       </table>
     </div>
+  </section>
 
-  </div>
-
-  <div class="panel">
-
+  <section class="panel">
     <div class="panel-hdr">
       <div>
         <h3>LWP &amp; Attendance Regularisation Matrix</h3>
-        <span>Employee-wise Loss of Pay and attendance regularisation counts</span>
+        <span>Employee-wise LWP and AR counts</span>
       </div>
     </div>
 
@@ -627,20 +590,14 @@ tr:hover {
             <th>Total AR Days</th>
           </tr>
         </thead>
-
         <tbody id="lwpBody">
-          <tr>
-            <td colspan="5" class="empty-cell">
-              Upload attendance report to view LWP and AR counts
-            </td>
-          </tr>
+          <tr><td colspan="5" class="empty-cell">Upload report to view data</td></tr>
         </tbody>
       </table>
     </div>
+  </section>
 
-  </div>
-
-</div>
+</main>
 
 <script src="xlsx.full.min.js"></script>
 <script src="chart.min.js"></script>
