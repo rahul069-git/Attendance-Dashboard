@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -113,7 +114,6 @@ th{position:static}
 
 <main id="dashboardContent" hidden>
 
-<!-- KPI BOXES -->
 <div class="kpis">
 
   <div class="kpi">
@@ -178,44 +178,34 @@ th{position:static}
 
 </div>
 
-<!-- CHARTS -->
 <div class="charts">
 
   <section class="panel">
     <h3>Attendance, Punctuality &amp; Absenteeism</h3>
     <div class="desc">Daily attendance and absence percentage</div>
-    <div class="chartbox">
-      <canvas id="trendChart"></canvas>
-    </div>
+    <div class="chartbox"><canvas id="trendChart"></canvas></div>
   </section>
 
   <section class="panel">
     <h3>Average Hours Worked</h3>
     <div class="desc">Daily average working hours</div>
-    <div class="chartbox">
-      <canvas id="hoursChart"></canvas>
-    </div>
+    <div class="chartbox"><canvas id="hoursChart"></canvas></div>
   </section>
 
   <section class="panel">
     <h3>Punch-in Time vs Shift Start</h3>
     <div class="desc">Employee punch-in distribution</div>
-    <div class="chartbox">
-      <canvas id="punchDistChart"></canvas>
-    </div>
+    <div class="chartbox"><canvas id="punchDistChart"></canvas></div>
   </section>
 
   <section class="panel">
     <h3>Leave &amp; LWP by Date</h3>
     <div class="desc">Leave and loss-of-pay daily count</div>
-    <div class="chartbox">
-      <canvas id="leaveChart"></canvas>
-    </div>
+    <div class="chartbox"><canvas id="leaveChart"></canvas></div>
   </section>
 
 </div>
 
-<!-- SHIFT SUMMARY -->
 <section class="panel">
   <h3>Shift Summary</h3>
   <div class="desc">A, B, C, G and D shift-wise performance</div>
@@ -238,38 +228,8 @@ th{position:static}
   </div>
 </section>
 
-<!-- TEAM SCORECARD -->
 <section class="panel">
-  <h3>Team Scorecard</h3>
-  <div class="desc" id="watchCountText">Employee-wise performance</div>
-  <div class="table-scroll">
-    <table>
-      <thead>
-        <tr>
-          <th>Emp Code</th>
-          <th>Employee Name</th>
-          <th>Department</th>
-          <th>Shift</th>
-          <th>Rostered</th>
-          <th>Attendance</th>
-          <th>Punctuality</th>
-          <th>Late Days</th>
-          <th>Early Exits</th>
-          <th>Leave</th>
-          <th>LWP</th>
-          <th>AR</th>
-          <th>Avg Hours</th>
-          <th>Remarks</th>
-        </tr>
-      </thead>
-      <tbody id="teamBody"></tbody>
-    </table>
-  </div>
-</section>
-
-<!-- LWP MATRIX -->
-<section class="panel">
-  <h3>Employee-wise LWP &amp; AR Count</h3>
+  <h3>Employee-wise LWP, OFF &amp; AR Count</h3>
   <div class="desc">Separate count for each employee</div>
   <div class="table-scroll">
     <table>
@@ -279,6 +239,7 @@ th{position:static}
           <th>Employee Name</th>
           <th>Department</th>
           <th>Total LWP Days</th>
+          <th>Total OFF Days</th>
           <th>Total AR Days</th>
         </tr>
       </thead>
@@ -287,7 +248,6 @@ th{position:static}
   </div>
 </section>
 
-<!-- ATTENDANCE REGISTER -->
 <section class="panel">
   <h3>Attendance Register</h3>
   <div class="desc" id="registerCount">Daily employee attendance register</div>
@@ -319,3 +279,4 @@ th{position:static}
 
 </body>
 </html>
+```
