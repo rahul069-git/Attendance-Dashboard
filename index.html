@@ -28,14 +28,14 @@
     }
     .topbar h1 { font-size: 18px; font-weight: 600; }
     .topbar .sub { font-size: 11px; color: #94a3b8; }
-    .upload-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .upload-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .btn {
-      background: #2563eb; color: #fff; border: none; padding: 7px 12px;
+      background: #2563eb; color: #fff; border: none; padding: 7px 14px;
       border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px;
     }
     .btn:hover { background: #1d4ed8; }
-    .btn-green { background: #15803d; color: #fff; }
-    .btn-green:hover { background: #166534; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-green:hover { background: #15803d; }
     .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
     .btn-outline:hover { background: #f1f5f9; }
 
@@ -114,12 +114,12 @@
   <div class="topbar no-print">
     <div>
       <h1>Attendance & Punctuality Dashboard</h1>
-      <div class="sub" id="reportRangeText">Loading saved report...</div>
+      <div class="sub" id="reportRangeText">Initializing...</div>
     </div>
     <div class="upload-box">
-      <input type="file" id="excelInput" accept=".xlsx,.xls" class="hidden" />
+      <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" class="hidden" />
       <button class="btn" onclick="document.getElementById('excelInput').click()">⬆ Upload Excel</button>
-      <button class="btn btn-green" onclick="exportGlobalData()" title="Download data.json and upload to GitHub so all browsers see this data">⬇ Save for All Browsers (data.json)</button>
+      <button class="btn btn-green" onclick="downloadDataJson()">⬇ Save for All Browsers (data.json)</button>
       <button class="btn btn-outline" onclick="window.print()">Print / PDF</button>
       <button class="btn btn-outline" onclick="clearSavedData()">Reset</button>
     </div>
@@ -217,10 +217,15 @@
           <div class="canvas-wrap"><canvas id="hoursChart"></canvas></div>
         </div>
         <div class="chart-card">
-          <h3>Punch-in time vs shift start (10m grace included)</h3>
-          <p>Distribution of judged punch-ins</p>
+          <h3>Punch-in time vs shift start</h3>
+          <p>Distribution of judged punch-ins (10m grace)</p>
           <div class="canvas-wrap"><canvas id="punchChart"></canvas></div>
         </div>
         <div class="chart-card">
           <h3>Leave & absence by weekday</h3>
+          <p>% of rostered days (Leave + Absent)</p>
+          <div class="canvas-wrap"><canvas id="weekdayChart"></canvas></div>
+        </div>
+      </div>
 
+      <div class="section-card">
