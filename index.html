@@ -226,3 +226,75 @@
           <p>% of rostered days (Leave + Absent)</p>
           <div class="canvas-wrap"><canvas id="weekdayChart"></canvas></div>
         </div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-header">
+          <h3>By Shift</h3>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Shift</th>
+              <th>Rostered days</th>
+              <th>Attendance</th>
+              <th>Punctuality</th>
+              <th>Late arrivals</th>
+              <th>Early exits</th>
+              <th>Absent days</th>
+              <th>Leave days</th>
+              <th>AR days</th>
+              <th>Avg hours</th>
+            </tr>
+          </thead>
+          <tbody id="shiftTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="section-card">
+        <div class="section-header">
+          <h3>Team Scorecard</h3>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Attendance</th>
+              <th>Punctuality</th>
+              <th>Late days</th>
+              <th>Early exits</th>
+              <th>AR days</th>
+              <th>Leave days</th>
+              <th>Absent days</th>
+              <th>Avg hours</th>
+            </tr>
+          </thead>
+          <tbody id="scorecardTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 2: ATTENDANCE REGISTER -->
+    <div id="tab-register" class="hidden">
+      <div class="section-card">
+        <div class="section-header">
+          <h3>Attendance Register</h3>
+          <span style="font-size:11px; color:var(--muted);">
+            Shifts: A, B, C, D, G | OFF = Weekoff (O/O) | Leaves: CL, SL, PL, C-OFF | LWP = Absent
+          </span>
+        </div>
+        <div style="overflow-x: auto;">
+          <table id="registerTable">
+            <thead id="registerHead"></thead>
+            <tbody id="registerBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
