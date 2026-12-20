@@ -1,15 +1,14 @@
-```javascript
 const GRACE_MINS = 10;
 
 const SHIFTS = {
-  A: { start: 7 * 60,  end: 16 * 60, overnight: false },
-  G: { start: 8 * 60,  end: 17 * 60, overnight: false },
-  B: { start: 14 * 60, end: 23 * 60, overnight: false },
-  D: { start: 20 * 60, end: 5 * 60,  overnight: true  },
-  C: { start: 22 * 60, end: 7 * 60,  overnight: true  }
+  A: { start: 420,  end: 960,  overnight: false },
+  G: { start: 480,  end: 1020, overnight: false },
+  B: { start: 840,  end: 1380, overnight: false },
+  D: { start: 1200, end: 300,  overnight: true  },
+  C: { start: 1320, end: 420,  overnight: true  }
 };
 
-let rawRecords = [];
+let rawRecords = new Array();
 let charts = {};
 
 function setStatusText(msg) {
@@ -39,13 +38,13 @@ function parseTimeToMins(val) {
   if (val === '' || val === null || val === undefined) return null;
   if (typeof val === 'number') {
     const frac = val % 1;
-    return Math.round(frac * 24 * 60);
+    return Math.round(frac * 1440);
   }
   const str = String(val).trim();
   const match = str.match(/(\d{1,2}):(\d{2})/);
   if (!match) return null;
-  let h = parseInt(match[1], 10);
-  const m = parseInt(match[2], 10);
+  let h = parseInt(match.at(1), 10);
+  const m = parseInt(match.at(2), 10);
   if (str.toLowerCase().includes('pm') && h < 12) h += 12;
   if (str.toLowerCase().includes('am') && h === 12) h = 0;
   return h * 60 + m;
@@ -54,13 +53,13 @@ function parseTimeToMins(val) {
 function parseDurationToMins(val) {
   if (!val && val !== 0) return 0;
   if (typeof val === 'number') {
-    if (val < 1) return Math.round(val * 24 * 60);
+    if (val < 1) return Math.round(val * 1440);
     return Math.round(val * 60);
   }
   const str = String(val).trim();
   if (str.includes(':')) {
     const parts = str.split(':').map(Number);
-    return (parts[0] || 0) * 60 + (parts[1] || 0);
+    return (parts.at(0) || 0) * 60 + (parts.at(1) || 0);
   }
   const num = parseFloat(str);
   return isNaN(num) ? 0 : Math.round(num * 60);
@@ -77,19 +76,19 @@ function parseExcelDate(val) {
   if (val === '' || val === null || val === undefined) return null;
   if (typeof val === 'number' && val > 30000 && val < 60000) {
     const d = new Date(Math.round((val - 25569) * 86400 * 1000));
-    return d.toISOString().split('T')[0];
+    return d.toISOString().split('T').at(0);
   }
   const str = String(val).trim();
   const dmy = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
   if (dmy) {
-    const day = dmy[1].padStart(2, '0');
-    const mon = dmy[2].padStart(2, '0');
-    const yr = dmy[3].length === 2 ? '20' + dmy[3] : dmy[3];
+    const day = dmy.at(1).padStart(2, '0');
+    const mon = dmy.at(2).padStart(2, '0');
+    const yr = dmy.at(3).length === 2 ? '20' + dmy.at(3) : dmy.at(3);
     return yr + '-' + mon + '-' + day;
   }
   const d = new Date(str);
   if (!isNaN(d.getTime()) && str.length >= 6) {
-    return d.toISOString().split('T')[0];
+    return d.toISOString().split('T').at(0);
   }
   return null;
 }
@@ -104,7 +103,7 @@ function calculatePunctuality(shiftCode, inTimeVal, outTimeVal, excelLateVal, ex
 
   if (cfg && inMins !== null) {
     let actualIn = inMins;
-    if (cfg.overnight && actualIn < 12 * 60) actualIn += 24 * 60;
+    if (cfg.overnight && actualIn < 720) actualIn += 1440;
     const diffIn = actualIn - cfg.start;
     if (diffIn > GRACE_MINS) lateMins = diffIn;
   } else if (excelLateVal) {
@@ -113,9 +112,9 @@ function calculatePunctuality(shiftCode, inTimeVal, outTimeVal, excelLateVal, ex
   }
 
   if (cfg && outMins !== null) {
-    let shiftEnd = cfg.overnight ? cfg.end + 24 * 60 : cfg.end;
+    let shiftEnd = cfg.overnight ? cfg.end + 1440 : cfg.end;
     let actualOut = outMins;
-    if (cfg.overnight && actualOut < 12 * 60) actualOut += 24 * 60;
+    if (cfg.overnight && actualOut < 720) actualOut += 1440;
     const diffOut = shiftEnd - actualOut;
     if (diffOut > 0) earlyMins = diffOut;
   } else if (excelEarlyVal) {
@@ -146,7 +145,7 @@ function switchTab(tab, btn) {
 }
 
 function handleFileSelect(e) {
-  const file = e.target.files[0];
+  const file = e.target.files.item(0);
   if (!file) return;
   setStatusText('Reading "' + file.name + '"...');
 
@@ -160,7 +159,7 @@ function handleFileSelect(e) {
     try {
       const data = new Uint8Array(evt.target.result);
       const workbook = XLSX.read(data, { type: 'array' });
-      const sheetName = workbook.SheetNames[0];
+      const sheetName = workbook.SheetNames.at(0);
       const sheet = workbook.Sheets[sheetName];
       const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       processExcelRows(rows);
@@ -178,12 +177,11 @@ function processExcelRows(rows) {
     return;
   }
 
-  const sampleKeys = Object.keys(rows[0]);
+  const sampleKeys = Object.keys(rows.at(0));
   const dateColumns = sampleKeys.filter(k => parseExcelDate(k) !== null);
-  let parsed = [];
+  let parsed = new Array();
 
   if (dateColumns.length >= 3) {
-    // Matrix Format (Dates across columns)
     rows.forEach((r, idx) => {
       const keys = Object.keys(r);
       const getVal = (candidates) => {
@@ -191,10 +189,10 @@ function processExcelRows(rows) {
         return k ? r[k] : '';
       };
 
-      const empCode = String(getVal(['code', 'id', 'emp']) || ('EMP' + (idx + 1))).trim();
-      const empName = String(getVal(['name', 'employee']) || empCode).trim();
-      const dept = String(getVal(['dept', 'department']) || 'General').trim();
-      const defaultShift = String(getVal(['shift', 'timing']) || 'G').trim();
+      const empCode = String(getVal(new Array('code', 'id', 'emp')) || ('EMP' + (idx + 1))).trim();
+      const empName = String(getVal(new Array('name', 'employee')) || empCode).trim();
+      const dept = String(getVal(new Array('dept', 'department')) || 'General').trim();
+      const defaultShift = String(getVal(new Array('shift', 'timing')) || 'G').trim();
 
       dateColumns.forEach(colKey => {
         const dateStr = parseExcelDate(colKey);
@@ -219,7 +217,6 @@ function processExcelRows(rows) {
       });
     });
   } else {
-    // Row-wise Format
     rows.forEach((r, idx) => {
       const keys = Object.keys(r);
       const getVal = (candidates) => {
@@ -227,19 +224,19 @@ function processExcelRows(rows) {
         return k ? r[k] : '';
       };
 
-      const empCode = String(getVal(['code', 'id', 'emp id', 'emp_code']) || ('EMP' + (idx + 1))).trim();
-      const empName = String(getVal(['name', 'employee']) || empCode).trim();
-      const dept = String(getVal(['dept', 'department']) || 'General').trim();
-      const dateStr = parseExcelDate(getVal(['date', 'day', 'att_date']));
+      const empCode = String(getVal(new Array('code', 'id', 'emp id', 'emp_code')) || ('EMP' + (idx + 1))).trim();
+      const empName = String(getVal(new Array('name', 'employee')) || empCode).trim();
+      const dept = String(getVal(new Array('dept', 'department')) || 'General').trim();
+      const dateStr = parseExcelDate(getVal(new Array('date', 'day', 'att_date')));
       if (!dateStr) return;
 
-      const rawShift = getVal(['shift', 'timing']);
-      const rawStatus = String(getVal(['status', 'attendance', 'remark', 'leave']) || '').trim().toUpperCase();
-      const inTime = getVal(['in time', 'in_time', 'punch in', 'in']);
-      const outTime = getVal(['out time', 'out_time', 'punch out', 'out']);
-      let workMins = parseDurationToMins(getVal(['work', 'duration', 'hours', 'total']));
-      const excelLate = getVal(['late']);
-      const excelEarly = getVal(['early']);
+      const rawShift = getVal(new Array('shift', 'timing'));
+      const rawStatus = String(getVal(new Array('status', 'attendance', 'remark', 'leave')) || '').trim().toUpperCase();
+      const inTime = getVal(new Array('in time', 'in_time', 'punch in', 'in'));
+      const outTime = getVal(new Array('out time', 'out_time', 'punch out', 'out'));
+      let workMins = parseDurationToMins(getVal(new Array('work', 'duration', 'hours', 'total')));
+      const excelLate = getVal(new Array('late'));
+      const excelEarly = getVal(new Array('early'));
 
       const shiftCode = mapShiftCode(rawShift, rawStatus);
 
@@ -247,7 +244,7 @@ function processExcelRows(rows) {
         const iM = parseTimeToMins(inTime);
         const oM = parseTimeToMins(outTime);
         if (iM !== null && oM !== null) {
-          workMins = oM >= iM ? (oM - iM) : (oM + 24 * 60 - iM);
+          workMins = oM >= iM ? (oM - iM) : (oM + 1440 - iM);
         }
       }
 
