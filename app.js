@@ -1,757 +1,926 @@
-```javascript
+/* Attendance Dashboard - complete replacement
+   Supports the InOut Time Entry Excel layout.
+   D Shift: 20:00-05:00. Grace period: 5 minutes.
+*/
 (function () {
-"use strict";
+  "use strict";
 
-const KEY = "attendance_dashboard_report_v6";
-let employees = [], dates = [], charts = {};
+  const STORAGE_KEY = "attendance_dashboard_report_v3";
+  const $ = (id) => document.getElementById(id);
+  const state = { employees: [], dates: [], charts: {}, fileName: "" };
 
-const $ = id => document.getElementById(id);
-const clean = v => v == null ? "" : String(v).trim();
-const norm = v => clean(v).toLowerCase().replace(/[\s_-]/g, "");
-
-function shiftInfo(value) {
-  const s = clean(value).toUpperCase().replace(/\s/g, "");
-
-  const shifts = {
-    A: {code:"A",start:420,end:960},
-    B: {code:"B",start:840,end:1380},
-    C: {code:"C",start:1320,end:420},
-    G: {code:"G",start:480,end:1020},
-    D: {code:"D",start:1200,end:300}
+  const SHIFT_TIMES = {
+    A: [7 * 60, 16 * 60],
+    B: [14 * 60, 23 * 60],
+    C: [22 * 60, 7 * 60],
+    D: [20 * 60, 5 * 60],
+    G: [20 * 60, 5 * 60]
   };
 
-  if (shifts[s]) return shifts[s];
-
-  const times = {
-    "07:00-16:00":"A",
-    "14:00-23:00":"B",
-    "22:00-07:00":"C",
-    "08:00-17:00":"G",
-    "20:00-05:00":"D"
-  };
-
-  if (times[s]) return shifts[times[s]];
-
-  const m = s.match(/^(\d{1,2}):(\d{2})[-–](\d{1,2}):(\d{2})$/);
-
-  if (m) {
-    const start = +m[1] * 60 + +m[2];
-    const end = +m[3] * 60 + +m[4];
-
-    const found = Object.keys(shifts).find(k =>
-      shifts[k].start === start && shifts[k].end === end
-    );
-
-    return {code:found || s,start,end};
+  function clean(v) {
+    return v === null || v === undefined ? "" : String(v).trim();
   }
 
-  return null;
-}
+  function norm(v) {
+    return clean(v).toLowerCase().replace(/[\s_-]+/g, "");
+  }
 
-function toMinutes(v) {
-  if (v === "" || v == null) return null;
+  function esc(v) {
+    return clean(v).replace(/[&<>"']/g, c => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[c]));
+  }
 
-  if (typeof v === "number") return Math.round(v * 1440);
+  function isBlank(v) {
+    return clean(v) === "";
+  }
 
-  if (v instanceof Date) return v.getHours()*60 + v.getMinutes();
-
-  const m = clean(v).match(/^(\d{1,3}):([0-5]\d)(?::\d{2})?$/);
-
-  return m ? +m[1]*60 + +m[2] : null;
-}
-
-function hoursText(m) {
-  if (!m || m < 0) return "0:00";
-  return Math.floor(m/60) + ":" + String(Math.round(m%60)).padStart(2,"0");
-}
-
-function percentage(a,b) {
-  return b ? (a*100/b).toFixed(1) + "%" : "0.0%";
-}
-
-function statusParts(v) {
-  return clean(v).toUpperCase().replace(/\s/g,"").split(/[\/,]/).filter(Boolean);
-}
-
-function assessDay(shiftRaw,inRaw,outRaw,statusRaw,manualRaw,hoursRaw) {
-  const shift = shiftInfo(shiftRaw);
-  const inM = toMinutes(inRaw);
-  const outM = toMinutes(outRaw);
-  const parts = statusParts(statusRaw).concat(statusParts(manualRaw));
-  const hasPunch = inM !== null || outM !== null;
-
-  const offText = (clean(statusRaw) + " " + clean(manualRaw))
-    .toUpperCase()
-    .replace(/\s/g,"");
-
-  const off = offText.includes("O/O") ||
-              parts.includes("WO") ||
-              parts.includes("OFF");
-
-  const holiday = parts.includes("H") || parts.includes("HOLIDAY");
-  const ar = parts.includes("AR");
-
-  let leave = "";
-
-  ["SL","CL","PL","C-OFF","COFF","CO"].some(code => {
-    if (parts.includes(code)) {
-      leave = (code === "CO" || code === "COFF") ? "C-OFF" : code;
-      return true;
+  function excelDateLabel(v) {
+    if (v instanceof Date) {
+      return v.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short"
+      });
     }
-    return false;
-  });
-
-  let type = "NA", display = "—", lwp = 0;
-
-  if (off) {
-    type = "WO";
-    display = "OFF";
-  } else if (holiday) {
-    type = "HOLIDAY";
-    display = "H";
-  } else if (leave) {
-    type = "LEAVE";
-    display = leave;
-  } else if (ar) {
-    type = "AR";
-    display = "AR";
-  } else if (hasPunch || parts.includes("P")) {
-    type = "PRESENT";
-    display = shift ? shift.code : "P";
-  } else if (shift || parts.includes("A")) {
-    type = "LWP";
-    display = "LWP";
-    lwp = 1;
+    return clean(v);
   }
 
-  let judged = 0, good = 0, late = false, early = false;
-  let inDiff = null;
+  function shiftCode(value) {
+    const raw = clean(value).toUpperCase().replace(/\s/g, "");
 
-  if ((type === "PRESENT" || type === "AR") && shift) {
-    const overnight = shift.end < shift.start;
+    if (!raw) return "";
+    if (SHIFT_TIMES[raw]) return raw;
 
-    if (inM !== null) {
-      let actualIn = inM;
-      if (overnight && actualIn < 720) actualIn += 1440;
+    const m = raw.match(/^(\d{1,2}):(\d{2})[-–](\d{1,2}):(\d{2})$/);
 
-      inDiff = actualIn - shift.start;
-      judged++;
+    if (m) {
+      const key =
+        `${m[1].padStart(2, "0")}:${m[2]}-${m[3].padStart(2, "0")}:${m[4]}`;
 
-      if (inDiff <= 5) good++;
-      else late = true;
+      const map = {
+        "07:00-16:00": "A",
+        "14:00-23:00": "B",
+        "22:00-07:00": "C",
+        "20:00-05:00": "D"
+      };
+
+      return map[key] || key;
     }
 
-    if (outM !== null) {
-      let actualOut = outM;
-      if (overnight && actualOut < shift.start) actualOut += 1440;
-
-      const shiftEnd = overnight ? shift.end + 1440 : shift.end;
-
-      judged++;
-
-      if (actualOut >= shiftEnd - 5) good++;
-      else early = true;
-    }
+    return "";
   }
 
-  let work = toMinutes(hoursRaw);
+  function shiftMinutes(value) {
+    const raw = clean(value).toUpperCase().replace(/\s/g, "");
+    const code = shiftCode(raw);
 
-  if ((work === null || work <= 0) && inM !== null && outM !== null) {
-    let end = outM;
-    if (end < inM) end += 1440;
-    work = end - inM;
-  }
+    if (SHIFT_TIMES[code]) return SHIFT_TIMES[code];
 
-  if (work === null || work < 0) work = 0;
+    const m = raw.match(/^(\d{1,2}):(\d{2})[-–](\d{1,2}):(\d{2})$/);
 
-  return {
-    shift: shift ? shift.code : "",
-    shiftRaw: clean(shiftRaw),
-    inRaw: clean(inRaw),
-    outRaw: clean(outRaw),
-    statusRaw: clean(statusRaw),
-    display,
-    type,
-    lwp,
-    ar: type === "AR" ? 1 : 0,
-    leave: type === "LEAVE" ? 1 : 0,
-    leaveType: leave,
-    judged,
-    good,
-    late,
-    early,
-    inDiff,
-    workMinutes: work
-  };
-}
-
-function isDateHeader(v) {
-  const s = clean(v);
-
-  return /^\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,}$/i.test(s) ||
-         /^\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?$/.test(s);
-}
-
-function parseExcel(matrix) {
-  const headerIndex = matrix.findIndex(row => {
-    const values = (row || []).map(norm);
-    return values.includes("punchtype") && values.includes("empcode");
-  });
-
-  if (headerIndex < 0) {
-    throw new Error("Punch Type aur Emp Code wala header nahi mila.");
-  }
-
-  const headers = matrix[headerIndex];
-  const columns = {};
-
-  headers.forEach((v,i) => columns[norm(v)] = i);
-
-  if (columns.empcode === undefined ||
-      columns.empname === undefined ||
-      columns.punchtype === undefined) {
-    throw new Error("Emp Code, Emp Name aur Punch Type columns required hain.");
-  }
-
-  const dateColumns = [];
-
-  headers.forEach((v,i) => {
-    if (isDateHeader(v)) dateColumns.push({index:i,label:clean(v)});
-  });
-
-  if (!dateColumns.length) throw new Error("Excel date columns nahi mile.");
-
-  const records = {};
-  let currentCode = "", currentName = "", currentDept = "General";
-
-  const rowTypes = {
-    shifttime:"shift",
-    in:"in",
-    out:"out",
-    totalhours:"hours",
-    attendancestatus:"status",
-    attandancestatus:"status",
-    manualattandancestatus:"manual",
-    manualattendancestatus:"manual"
-  };
-
-  for (let r = headerIndex+1; r < matrix.length; r++) {
-    const row = matrix[r] || [];
-    const code = clean(row[columns.empcode]);
-
-    if (code) {
-      currentCode = code;
-      currentName = clean(row[columns.empname]) || code;
-      currentDept = columns.department !== undefined
-        ? clean(row[columns.department]) || "General"
-        : "General";
+    if (m) {
+      return [
+        Number(m[1]) * 60 + Number(m[2]),
+        Number(m[3]) * 60 + Number(m[4])
+      ];
     }
 
-    if (!currentCode) continue;
+    return null;
+  }
 
-    const rowType = norm(row[columns.punchtype]);
-    const key = rowTypes[rowType];
+  function timeMinutes(value) {
+    if (value === null || value === undefined || value === "") {
+      return null;
+    }
 
-    if (!key) continue;
+    if (typeof value === "number" && value >= 0 && value < 1) {
+      return Math.round(value * 1440);
+    }
 
-    if (!records[currentCode]) {
-      records[currentCode] = {
-        code:currentCode,
-        name:currentName,
-        dept:currentDept,
-        values:{}
+    if (value instanceof Date) {
+      return value.getHours() * 60 + value.getMinutes();
+    }
+
+    const s = clean(value);
+    const m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+
+    if (!m) return null;
+
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+
+    if (h > 23 || min > 59) return null;
+
+    return h * 60 + min;
+  }
+
+  function hoursValue(value) {
+    const s = clean(value);
+    const m = s.match(/^(\d{1,3}):(\d{2})$/);
+
+    if (m) {
+      return Number(m[1]) + Number(m[2]) / 60;
+    }
+
+    if (typeof value === "number") {
+      return value * 24;
+    }
+
+    return 0;
+  }
+
+  function splitStatus(value) {
+    const s = clean(value).toUpperCase().replace(/\s/g, "");
+
+    if (!s) return [];
+
+    return s.split(/[\/,]/).filter(Boolean);
+  }
+
+  function statusInfo(rawStatus, shiftRaw, inRaw, outRaw, manualRaw) {
+    const parts = splitStatus(rawStatus);
+    const all = parts.join("/");
+    const manual = clean(manualRaw).toUpperCase();
+
+    const leaveCodes = ["SL", "CL", "PL", "C-OFF", "COFF"];
+    const leave = parts.find(x => leaveCodes.includes(x)) || "";
+
+    const hasAR = parts.includes("AR") || manual.includes("AR");
+
+    const weekOff =
+      all === "O/O" ||
+      all === "WO/WO" ||
+      all === "O" ||
+      all === "WO";
+
+    const holiday =
+      parts.includes("H") ||
+      parts.includes("HOLIDAY");
+
+    const hasPunch =
+      timeMinutes(inRaw) !== null ||
+      timeMinutes(outRaw) !== null;
+
+    const absentParts = parts.filter(x => x === "A");
+    const presentParts = parts.filter(x => x === "P");
+
+    let code = "—";
+    let type = "NA";
+    let lwp = 0;
+
+    if (weekOff) {
+      code = "OFF";
+      type = "WO";
+    } else if (holiday) {
+      code = "H";
+      type = "HOLIDAY";
+    } else if (leave) {
+      code = leave === "COFF" ? "C-OFF" : leave;
+      type = "LEAVE";
+    } else if (hasAR) {
+      code = "AR";
+      type = "AR";
+    } else if (presentParts.length || hasPunch) {
+      code = "P";
+      type = "PRESENT";
+    } else if (absentParts.length) {
+      code = "LWP";
+      type = "LWP";
+
+      if (!hasPunch && shiftCode(shiftRaw)) {
+        lwp = 1;
+      } else if (hasPunch) {
+        code = "P";
+        type = "PRESENT";
+      }
+    } else if (shiftCode(shiftRaw) && !hasPunch) {
+      code = "LWP";
+      type = "LWP";
+      lwp = 1;
+    }
+
+    if (
+      all === "A/A" &&
+      shiftCode(shiftRaw) &&
+      !hasPunch &&
+      !leave &&
+      !weekOff &&
+      !hasAR
+    ) {
+      code = "LWP";
+      type = "LWP";
+      lwp = 1;
+    }
+
+    return {
+      code,
+      type,
+      lwp,
+      hasAR,
+      leave,
+      weekOff,
+      holiday,
+      hasPunch,
+      raw: all
+    };
+  }
+
+  function punctuality(shiftRaw, inRaw, outRaw) {
+    const range = shiftMinutes(shiftRaw);
+
+    if (!range) {
+      return {
+        judged: 0,
+        good: 0,
+        late: false,
+        early: false
       };
     }
 
-    records[currentCode].values[key] = row;
+    const [start, end] = range;
+
+    let judged = 0;
+    let good = 0;
+    let late = false;
+    let early = false;
+
+    const im = timeMinutes(inRaw);
+
+    if (im !== null) {
+      judged++;
+
+      let delta = im - start;
+
+      if (end < start && im < start - 360) {
+        delta += 1440;
+      }
+
+      if (delta <= 5) {
+        good++;
+      } else {
+        late = true;
+      }
+    }
+
+    const om = timeMinutes(outRaw);
+
+    if (om !== null) {
+      judged++;
+
+      let delta = om - end;
+
+      if (end < start && om < start - 360) {
+        delta += 1440;
+      }
+
+      if (delta >= -5) {
+        good++;
+      } else {
+        early = true;
+      }
+    }
+
+    return {
+      judged,
+      good,
+      late,
+      early
+    };
   }
 
-  const result = Object.values(records).map(emp => {
-    const days = dateColumns.map(d => {
-      const get = key => emp.values[key]
-        ? emp.values[key][d.index] : "";
+  function getCell(row, idx) {
+    return row && idx < row.length ? row[idx] : "";
+  }
 
-      return assessDay(
-        get("shift"),
-        get("in"),
-        get("out"),
-        get("status"),
-        get("manual"),
-        get("hours")
+  function parseWorkbook(workbook) {
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+
+    const rows = XLSX.utils.sheet_to_json(sheet, {
+      header: 1,
+      raw: true,
+      defval: ""
+    });
+
+    if (!rows.length) {
+      throw new Error("Excel sheet khaali hai.");
+    }
+
+    let headerIndex = rows.findIndex(r =>
+      r.some(x => norm(x) === "punchtype") &&
+      r.some(x => norm(x) === "empcode")
+    );
+
+    if (headerIndex < 0) {
+      throw new Error(
+        "Header row mein Punch Type aur Emp Code nahi mile."
       );
+    }
+
+    const header = rows[headerIndex];
+    const col = {};
+
+    header.forEach((v, i) => {
+      col[norm(v)] = i;
     });
 
-    const total = {
-      present:0,
-      lwp:0,
-      leave:0,
-      ar:0,
-      late:0,
-      early:0,
-      judged:0,
-      good:0,
-      minutes:0,
-      hourDays:0,
-      weekoff:0
-    };
+    const codeCol = col.empcode;
+    const nameCol = col.empname;
+    const deptCol = col.department;
+    const typeCol = col.punchtype;
 
-    days.forEach(d => {
-      if (d.type === "PRESENT" || d.type === "AR") total.present++;
+    if (
+      codeCol === undefined ||
+      nameCol === undefined ||
+      typeCol === undefined
+    ) {
+      throw new Error(
+        "Required columns missing: Punch Type, Emp Code, Emp Name."
+      );
+    }
 
-      total.lwp += d.lwp;
-      total.leave += d.leave;
-      total.ar += d.ar;
-      total.late += d.late ? 1 : 0;
-      total.early += d.early ? 1 : 0;
-      total.judged += d.judged;
-      total.good += d.good;
+    const dateCols = [];
 
-      if (d.workMinutes && (d.type === "PRESENT" || d.type === "AR")) {
-        total.minutes += d.workMinutes;
-        total.hourDays++;
-      }
+    for (let i = 0; i < header.length; i++) {
+      const h = clean(header[i]);
 
-      if (d.type === "WO") total.weekoff++;
-    });
-
-    return Object.assign({
-      code:emp.code,
-      name:emp.name,
-      dept:emp.dept,
-      days
-    },total,{
-      avgHours:total.hourDays ? total.minutes/total.hourDays : 0
-    });
-  });
-
-  return {
-    employees:result,
-    dates:dateColumns.map(d => d.label)
-  };
-}
-
-function filteredEmployees() {
-  const shift = $("filterShift").value;
-  const dept = $("filterDept").value;
-  const query = $("filterPerson").value.toLowerCase().trim();
-  const watch = $("filterWatch").value;
-
-  return employees.filter(e => {
-    if (dept !== "ALL" && e.dept !== dept) return false;
-
-    if (query && !e.name.toLowerCase().includes(query) &&
-        !e.code.toLowerCase().includes(query)) return false;
-
-    if (shift !== "ALL" &&
-        !e.days.some(d => d.shift === shift)) return false;
-
-    if (watch === "WATCH") {
-      const roster = e.present + e.lwp;
-
-      if (Number(percentage(e.good,e.judged).replace("%","")) >= 50 &&
-          Number(percentage(e.present,roster).replace("%","")) >= 80) {
-        return false;
+      if (
+        /^\d{1,2}(st|nd|rd|th)?\s+[A-Za-z]{3,}/i.test(h) ||
+        /^\d{1,2}[-/]\d{1,2}/.test(h)
+      ) {
+        dateCols.push({
+          index: i,
+          label: excelDateLabel(h)
+        });
       }
     }
 
-    return true;
-  });
-}
+    if (!dateCols.length) {
+      throw new Error("Date columns nahi mile.");
+    }
 
-function fillSelect(id,values,label) {
-  const el = $(id);
-  const old = el.value;
+    const employees = new Map();
 
-  el.innerHTML = `<option value="ALL">${label}</option>`;
+    for (let r = headerIndex + 1; r < rows.length; r++) {
+      const row = rows[r];
 
-  [...new Set(values.filter(Boolean))].sort().forEach(v => {
-    const option = document.createElement("option");
-    option.value = v;
-    option.textContent = v;
-    el.appendChild(option);
-  });
+      const empCode = clean(getCell(row, codeCol));
+      const punchType = norm(getCell(row, typeCol));
 
-  if ([...el.options].some(o => o.value === old)) el.value = old;
-}
+      if (!empCode || !punchType) continue;
 
-function renderKpis(list) {
-  const t = {
-    present:0,
-    lwp:0,
-    leave:0,
-    ar:0,
-    late:0,
-    early:0,
-    judged:0,
-    good:0,
-    roster:0,
-    minutes:0,
-    hourDays:0,
-    paid:0
-  };
+      const supported = {
+        shifttime: "shift",
+        in: "in",
+        out: "out",
+        totalhours: "hours",
+        attendancestatus: "status",
+        manualattandancestatus: "manual",
+        manualattendancestatus: "manual"
+      };
 
-  list.forEach(e => {
-    ["present","lwp","leave","ar","late","early","judged","good",
-     "minutes","hourDays"].forEach(k => t[k] += e[k]);
+      const key = supported[punchType];
 
-    t.paid += e.present + e.leave + e.weekoff;
+      if (!key) continue;
 
-    e.days.forEach(d => {
-      if (["PRESENT","AR","LWP"].includes(d.type)) t.roster++;
-    });
-  });
+      if (!employees.has(empCode)) {
+        employees.set(empCode, {
+          code: empCode,
+          name: clean(getCell(row, nameCol)),
+          dept: clean(getCell(row, deptCol)),
+          rows: {}
+        });
+      }
 
-  $("kpiAtt").textContent = percentage(t.present,t.roster);
-  $("kpiPunc").textContent = percentage(t.good,t.judged);
-  $("kpiLate").textContent = percentage(t.late,t.judged);
-  $("kpiEarly").textContent = percentage(t.early,t.judged);
-  $("kpiAbs").textContent = percentage(t.lwp,t.roster);
-  $("kpiLeave").textContent = percentage(t.leave,t.roster);
-  $("kpiLwp").textContent = t.lwp;
-  $("kpiAr").textContent = t.ar;
-  $("kpiPaid").textContent = list.length ? (t.paid/list.length).toFixed(1) : "0.0";
-  $("kpiHours").textContent = hoursText(t.hourDays ? t.minutes/t.hourDays : 0);
+      const emp = employees.get(empCode);
 
-  $("subAtt").textContent = `${t.present} present / ${t.roster} rostered days`;
-  $("subPunc").textContent = `${t.good} punctual / ${t.judged} IN and OUT punches`;
-  $("subLate").textContent = `${t.late} late IN punches`;
-  $("subEarly").textContent = `${t.early} early OUT punches`;
-  $("subAbs").textContent = `${t.lwp} LWP days`;
-  $("subLeave").textContent = `${t.leave} approved leave days`;
-  $("subLwp").textContent = "Shift assigned, no punch and no leave";
-  $("subAr").textContent = `${t.ar} regularized attendance days`;
-  $("subPaid").textContent = "Present + leave + weekly off";
-  $("subSummary").textContent = `${list.length} employees • ${dates.length} dates`;
-}
+      if (!emp.name) {
+        emp.name = clean(getCell(row, nameCol));
+      }
 
-function renderTables(list) {
-  const shiftMap = {};
+      if (!emp.dept) {
+        emp.dept = clean(getCell(row, deptCol));
+      }
 
-  list.forEach(e => e.days.forEach(d => {
-    if (!d.shift) return;
+      emp.rows[key] = row;
+    }
 
-    const s = shiftMap[d.shift] || (shiftMap[d.shift] = {
-      roster:0,
-      present:0,
-      lwp:0,
-      leave:0,
-      judged:0,
-      good:0,
-      late:0,
-      early:0
-    });
+    const dates = dateCols.map(d => d.label);
+    const result = [];
 
-    if (["PRESENT","AR","LWP"].includes(d.type)) s.roster++;
-    if (["PRESENT","AR"].includes(d.type)) s.present++;
+    for (const emp of employees.values()) {
+      const days = dateCols.map(d => {
+        const shiftRaw = getCell(emp.rows.shift, d.index);
+        const inRaw = getCell(emp.rows.in, d.index);
+        const outRaw = getCell(emp.rows.out, d.index);
+        const statusRaw = getCell(emp.rows.status, d.index);
+        const manualRaw = getCell(emp.rows.manual, d.index);
 
-    s.lwp += d.lwp;
-    s.leave += d.leave;
-    s.judged += d.judged;
-    s.good += d.good;
-    s.late += d.late ? 1 : 0;
-    s.early += d.early ? 1 : 0;
-  }));
+        const info = statusInfo(
+          statusRaw,
+          shiftRaw,
+          inRaw,
+          outRaw,
+          manualRaw
+        );
 
-  $("shiftBody").innerHTML = "";
+        const punc = punctuality(
+          shiftRaw,
+          inRaw,
+          outRaw
+        );
 
-  Object.keys(shiftMap).sort().forEach(k => {
-    const s = shiftMap[k];
-    const tr = document.createElement("tr");
+        const hours = hoursValue(
+          getCell(emp.rows.hours, d.index)
+        );
 
-    [k,s.roster,percentage(s.present,s.roster),
-     percentage(s.good,s.judged),s.late,s.early,s.lwp,s.leave]
-      .forEach(v => {
-        const td = document.createElement("td");
-        td.textContent = v;
-        tr.appendChild(td);
+        let display = info.code;
+
+        if (info.type === "PRESENT") {
+          display = shiftCode(shiftRaw) || "P";
+        }
+
+        if (info.type === "AR") display = "AR";
+        if (info.type === "LEAVE") display = info.code;
+        if (info.type === "WO") display = "OFF";
+        if (info.type === "HOLIDAY") display = "H";
+        if (info.type === "LWP") display = "LWP";
+
+        return {
+          shift: shiftCode(shiftRaw),
+          shiftRaw,
+          inRaw,
+          outRaw,
+          statusRaw,
+          display,
+          type: info.type,
+          lwp: info.lwp,
+          ar: info.hasAR ? 1 : 0,
+          leave: info.leave,
+          hours,
+          punc
+        };
       });
 
-    $("shiftBody").appendChild(tr);
-  });
+      const present = days.filter(
+        d => d.type === "PRESENT" || d.type === "AR"
+      ).length;
 
-  $("lwpBody").innerHTML = "";
-  $("registerBody").innerHTML = "";
+      const leave = days.filter(
+        d => d.type === "LEAVE"
+      ).length;
 
-  list.forEach(e => {
-    const lr = document.createElement("tr");
+      const absent = days.filter(
+        d => d.type === "LWP"
+      ).length;
 
-    [e.code,e.name,e.dept,e.lwp,e.weekoff,e.ar].forEach(v => {
-      const td = document.createElement("td");
-      td.textContent = v;
-      lr.appendChild(td);
-    });
+      const lwp = days.reduce(
+        (s, d) => s + d.lwp,
+        0
+      );
 
-    $("lwpBody").appendChild(lr);
+      const ar = days.reduce(
+        (s, d) => s + d.ar,
+        0
+      );
 
-    const rr = document.createElement("tr");
+      const late = days.filter(
+        d => d.punc.late
+      ).length;
 
-    [e.code,e.name,e.dept].forEach(v => {
-      const td = document.createElement("td");
-      td.textContent = v;
-      rr.appendChild(td);
-    });
+      const early = days.filter(
+        d => d.punc.early
+      ).length;
 
-    e.days.forEach(d => {
-      const td = document.createElement("td");
-      td.className = "day-cell " + d.type.toLowerCase();
-      td.textContent = d.display;
-      td.title = `Shift ${d.shiftRaw} | IN ${d.inRaw} | OUT ${d.outRaw} | ${d.statusRaw}`;
-      rr.appendChild(td);
-    });
+      const judged = days.reduce(
+        (s, d) => s + d.punc.judged,
+        0
+      );
 
-    const remark = document.createElement("td");
-    remark.className = "remarks";
-    remark.textContent =
-      `Late IN: ${e.late} | Early OUT: ${e.early} | Avg Hours: ${hoursText(e.avgHours)} | LWP: ${e.lwp} | OFF: ${e.weekoff} | AR: ${e.ar}`;
+      const good = days.reduce(
+        (s, d) => s + d.punc.good,
+        0
+      );
 
-    rr.appendChild(remark);
-    $("registerBody").appendChild(rr);
-  });
+      const hourDays = days.filter(
+        d => d.hours > 0
+      );
 
-  $("registerHead").innerHTML =
-    "<tr><th>Employee Code</th><th>Employee Name</th><th>Department</th>" +
-    dates.map(d => `<th>${d}</th>`).join("") +
-    "<th>Remarks</th></tr>";
+      const avgHours = hourDays.length
+        ? hourDays.reduce((s, d) => s + d.hours, 0) / hourDays.length
+        : 0;
 
-  $("registerCount").textContent = `${list.length} employees • ${dates.length} dates`;
-}
+      result.push({
+        ...emp,
+        days,
+        present,
+        leave,
+        absent,
+        lwp,
+        ar,
+        late,
+        early,
+        judged,
+        good,
+        avgHours
+      });
+    }
 
-function renderCharts(list) {
-  if (typeof Chart === "undefined") return;
-
-  const daily = dates.map((label,i) => {
-    const d = {
-      label,
-      roster:0,
-      present:0,
-      lwp:0,
-      leave:0,
-      late:0,
-      minutes:0,
-      hourDays:0
+    return {
+      employees: result,
+      dates
     };
+  }
 
-    list.forEach(e => {
-      const x = e.days[i];
-      if (!x) return;
+  function setText(id, value) {
+    const el = $(id);
+    if (el) el.textContent = value;
+  }
 
-      if (["PRESENT","AR","LWP"].includes(x.type)) d.roster++;
-      if (["PRESENT","AR"].includes(x.type)) d.present++;
+  function renderKpis() {
+    const all = state.employees;
+    const count = all.length || 1;
 
-      d.lwp += x.lwp;
-      d.leave += x.leave;
-      d.late += x.late ? 1 : 0;
+    const present = all.reduce((s, e) => s + e.present, 0);
+    const late = all.reduce((s, e) => s + e.late, 0);
+    const early = all.reduce((s, e) => s + e.early, 0);
+    const lwp = all.reduce((s, e) => s + e.lwp, 0);
+    const ar = all.reduce((s, e) => s + e.ar, 0);
+    const leaves = all.reduce((s, e) => s + e.leave, 0);
 
-      if (x.workMinutes && ["PRESENT","AR"].includes(x.type)) {
-        d.minutes += x.workMinutes;
-        d.hourDays++;
+    const judged = all.reduce((s, e) => s + e.judged, 0);
+    const good = all.reduce((s, e) => s + e.good, 0);
+
+    const hours =
+      all.reduce((s, e) => s + e.avgHours, 0) / count;
+
+    setText("kpiEmployees", all.length);
+    setText("kpiAtt", present);
+
+    setText(
+      "kpiPunc",
+      judged ? `${Math.round(good / judged * 100)}%` : "0%"
+    );
+
+    setText("kpiLate", late);
+    setText("kpiEarly", early);
+    setText("kpiAbs", lwp);
+    setText("kpiLeave", leaves);
+    setText("kpiPaid", present + leaves);
+    setText("kpiHours", hours.toFixed(2));
+
+    setText("kpiLwp", lwp);
+    setText("kpiAr", ar);
+
+    setText(
+      "subPunc",
+      `${good} of ${judged} punches within grace`
+    );
+
+    setText("subLate", "IN more than 5 min late");
+    setText("subEarly", "OUT more than 5 min early");
+    setText("subLwp", "Assigned shift, no punch / leave");
+    setText("subAr", "Regularized attendance days");
+  }
+
+  function renderRegister() {
+    const head = $("teamHead");
+    const body = $("teamBody");
+
+    if (!head || !body) return;
+
+    head.innerHTML = `
+      <tr>
+        <th>Employee Code</th>
+        <th>Employee Name</th>
+        <th>Department</th>
+        ${state.dates.map(d => `<th>${esc(d)}</th>`).join("")}
+        <th>Remarks</th>
+      </tr>
+    `;
+
+    body.innerHTML = state.employees.map(e => {
+      const cells = e.days.map(d => {
+        const cls = d.type.toLowerCase().replace(/[^a-z]/g, "");
+
+        return `
+          <td class="day-cell ${cls}"
+            title="Shift: ${esc(d.shiftRaw)} | IN: ${esc(d.inRaw)} | OUT: ${esc(d.outRaw)} | Status: ${esc(d.statusRaw)}">
+            ${esc(d.display)}
+          </td>
+        `;
+      }).join("");
+
+      const remarks =
+        `Late IN: ${e.late} | Early OUT: ${e.early} | LWP: ${e.lwp} | AR: ${e.ar} | Avg: ${e.avgHours.toFixed(2)}h`;
+
+      return `
+        <tr>
+          <td>${esc(e.code)}</td>
+          <td>${esc(e.name)}</td>
+          <td>${esc(e.dept)}</td>
+          ${cells}
+          <td class="remarks">${esc(remarks)}</td>
+        </tr>
+      `;
+    }).join("");
+
+    setText(
+      "registerCount",
+      `${state.employees.length} employees · ${state.dates.length} days`
+    );
+  }
+
+  function renderLwpAr() {
+    const body = $("lwpBody");
+
+    if (!body) return;
+
+    body.innerHTML = state.employees.map(e => `
+      <tr>
+        <td>${esc(e.code)}</td>
+        <td>${esc(e.name)}</td>
+        <td>${esc(e.dept)}</td>
+        <td class="num">${e.lwp}</td>
+        <td class="num">${e.ar}</td>
+      </tr>
+    `).join("");
+  }
+
+  function renderShiftSummary() {
+    const body = $("shiftBody");
+
+    if (!body) return;
+
+    const map = {};
+
+    state.employees.forEach(e => {
+      e.days.forEach(d => {
+        if (!d.shift) return;
+
+        if (!map[d.shift]) {
+          map[d.shift] = {
+            shift: d.shift,
+            assigned: 0,
+            present: 0,
+            lwp: 0,
+            ar: 0
+          };
+        }
+
+        map[d.shift].assigned++;
+
+        if (d.type === "PRESENT" || d.type === "AR") {
+          map[d.shift].present++;
+        }
+
+        map[d.shift].lwp += d.lwp;
+        map[d.shift].ar += d.ar;
+      });
+    });
+
+    body.innerHTML = Object.values(map)
+      .sort((a, b) => a.shift.localeCompare(b.shift))
+      .map(x => `
+        <tr>
+          <td>${x.shift}</td>
+          <td>${x.assigned}</td>
+          <td>${x.present}</td>
+          <td>${x.lwp}</td>
+          <td>${x.ar}</td>
+        </tr>
+      `).join("") ||
+      `<tr><td colspan="5">No shift data</td></tr>`;
+  }
+
+  function renderCharts() {
+    if (typeof Chart === "undefined") return;
+
+    const totals = [
+      state.employees.reduce((s, e) => s + e.present, 0),
+      state.employees.reduce((s, e) => s + e.leave, 0),
+      state.employees.reduce((s, e) => s + e.lwp, 0)
+    ];
+
+    const byDept = {};
+
+    state.employees.forEach(e => {
+      const k = e.dept || "Other";
+      byDept[k] = (byDept[k] || 0) + e.present;
+    });
+
+    const configs = [
+      [
+        "attendanceChart",
+        {
+          type: "doughnut",
+          data: {
+            labels: ["Present / AR", "Leave", "LWP"],
+            datasets: [{ data: totals }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: "bottom" }
+            }
+          }
+        }
+      ],
+      [
+        "deptChart",
+        {
+          type: "bar",
+          data: {
+            labels: Object.keys(byDept),
+            datasets: [{
+              label: "Present days",
+              data: Object.values(byDept)
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false }
+            }
+          }
+        }
+      ]
+    ];
+
+    configs.forEach(([id, cfg]) => {
+      const canvas = $(id);
+
+      if (!canvas) return;
+
+      if (state.charts[id]) {
+        state.charts[id].destroy();
       }
-    });
 
-    return d;
-  });
-
-  function draw(id,type,labels,datasets,options) {
-    const canvas = $(id);
-    if (!canvas) return;
-
-    if (charts[id]) charts[id].destroy();
-
-    charts[id] = new Chart(canvas,{
-      type,
-      data:{labels,datasets},
-      options:Object.assign({
-        responsive:true,
-        maintainAspectRatio:false,
-        plugins:{legend:{position:"bottom"}},
-        scales:{y:{beginAtZero:true}}
-      },options || {})
+      state.charts[id] = new Chart(canvas, cfg);
     });
   }
 
-  const labels = daily.map(d => d.label);
+  function renderAll() {
+    renderKpis();
+    renderRegister();
+    renderLwpAr();
+    renderShiftSummary();
+    renderCharts();
 
-  draw("trendChart","line",labels,[
-    {
-      label:"Attendance %",
-      data:daily.map(d=>d.roster ? d.present*100/d.roster : 0),
-      borderColor:"#16a34a",
-      tension:.25
-    },
-    {
-      label:"Absence %",
-      data:daily.map(d=>d.roster ? d.lwp*100/d.roster : 0),
-      borderColor:"#dc2626",
-      tension:.25
-    },
-    {
-      label:"Late %",
-      data:daily.map(d=>d.roster ? d.late*100/d.roster : 0),
-      borderColor:"#d97706",
-      tension:.25
+    setText("fileLabel", state.fileName || "Saved report");
+
+    const panel = $("dashboard");
+
+    if (panel) {
+      panel.hidden = false;
     }
-  ],{scales:{y:{beginAtZero:true,max:100}}});
-
-  draw("hoursChart","bar",labels,[
-    {
-      label:"Average working hours",
-      data:daily.map(d=>d.hourDays ? d.minutes/d.hourDays/60 : 0),
-      backgroundColor:"#2563eb"
-    }
-  ]);
-
-  const buckets = [0,0,0,0,0,0];
-
-  list.forEach(e=>e.days.forEach(d=>{
-    if(d.inDiff === null) return;
-
-    if(d.inDiff < -15) buckets[0]++;
-    else if(d.inDiff <= 0) buckets[1]++;
-    else if(d.inDiff <= 15) buckets[2]++;
-    else if(d.inDiff <= 30) buckets[3]++;
-    else if(d.inDiff <= 60) buckets[4]++;
-    else buckets[5]++;
-  }));
-
-  draw("punchDistChart","bar",[
-    "15+ min early",
-    "0-15 min early",
-    "0-15 min late",
-    "16-30 min late",
-    "31-60 min late",
-    "60+ min late"
-  ],[
-    {
-      label:"Punch-in count",
-      data:buckets,
-      backgroundColor:"#0d9488"
-    }
-  ],{indexAxis:"y"});
-
-  draw("leaveChart","line",labels,[
-    {
-      label:"Leave",
-      data:daily.map(d=>d.leave),
-      borderColor:"#7c3aed",
-      tension:.25
-    },
-    {
-      label:"LWP",
-      data:daily.map(d=>d.lwp),
-      borderColor:"#dc2626",
-      tension:.25
-    }
-  ]);
-}
-
-function render() {
-  const list = filteredEmployees();
-
-  renderKpis(list);
-  renderTables(list);
-  renderCharts(list);
-
-  $("dashboardContent").hidden = false;
-  $("statusBadge").textContent = "Attendance report loaded";
-}
-
-function saveReport() {
-  localStorage.setItem(KEY,JSON.stringify({
-    employees,
-    dates,
-    fileName:window.attFile || "Saved report"
-  }));
-
-  $("saveStatus").textContent = "Report saved in this browser";
-}
-
-function uploadFile(file) {
-  if (!file) return;
-
-  if (typeof XLSX === "undefined") {
-    alert("xlsx.full.min.js load nahi hui. GitHub file check karein.");
-    return;
   }
 
-  $("statusBadge").textContent = "Reading " + file.name;
-
-  const reader = new FileReader();
-
-  reader.onload = event => {
+  function saveCurrent() {
     try {
-      const workbook = XLSX.read(new Uint8Array(event.target.result),{type:"array"});
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      const matrix = XLSX.utils.sheet_to_json(sheet,{
-        header:1,
-        raw:true,
-        defval:""
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          fileName: state.fileName,
+          employees: state.employees,
+          dates: state.dates
+        })
+      );
+
+      setText("saveStatus", "Saved in this browser");
+    } catch (e) {
+      setText(
+        "saveStatus",
+        "Browser storage full; report is open but not saved"
+      );
+    }
+  }
+
+  function restoreSaved() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+
+      if (!raw) return;
+
+      const saved = JSON.parse(raw);
+
+      if (
+        !Array.isArray(saved.employees) ||
+        !Array.isArray(saved.dates)
+      ) {
+        return;
+      }
+
+      state.employees = saved.employees;
+      state.dates = saved.dates;
+      state.fileName =
+        saved.fileName || "Previously uploaded report";
+
+      renderAll();
+
+      setText("saveStatus", "Previous report restored");
+    } catch (e) {
+      console.warn("Saved report could not be restored", e);
+    }
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+
+    if (typeof XLSX === "undefined") {
+      alert(
+        "XLSX library load nahi hui. xlsx.full.min.js file check karein."
+      );
+      return;
+    }
+
+    setText("saveStatus", "Reading Excel...");
+
+    try {
+      const buffer = await file.arrayBuffer();
+
+      const workbook = XLSX.read(buffer, {
+        type: "array",
+        cellDates: true
       });
 
-      const result = parseExcel(matrix);
+      const parsed = parseWorkbook(workbook);
 
-      employees = result.employees;
-      dates = result.dates;
-      window.attFile = file.name;
+      state.employees = parsed.employees;
+      state.dates = parsed.dates;
+      state.fileName = file.name;
 
-      fillSelect("filterShift",employees.flatMap(e=>e.days.map(d=>d.shift)),"All Shifts");
-      fillSelect("filterDept",employees.map(e=>e.dept),"All Departments");
+      renderAll();
+      saveCurrent();
 
-      render();
-      saveReport();
+    } catch (err) {
+      console.error(err);
 
-    } catch (error) {
-      console.error(error);
-      $("statusBadge").textContent = "Upload error";
-      alert("Excel upload error: " + error.message);
+      alert(
+        "Excel read nahi ho payi: " +
+        (err.message || err)
+      );
+
+      setText("saveStatus", "Upload failed");
     }
-  };
-
-  reader.onerror = () => alert("Excel file read nahi ho payi.");
-  reader.readAsArrayBuffer(file);
-}
-
-document.addEventListener("DOMContentLoaded",() => {
-  $("excelInput").addEventListener("change",e => {
-    uploadFile(e.target.files[0]);
-    e.target.value = "";
-  });
-
-  ["filterShift","filterDept","filterWatch"].forEach(id => {
-    $(id).addEventListener("change",render);
-  });
-
-  $("filterPerson").addEventListener("input",render);
-
-  $("clearSaved").addEventListener("click",() => {
-    if (!confirm("Saved attendance report clear karni hai?")) return;
-
-    localStorage.removeItem(KEY);
-    employees = [];
-    dates = [];
-
-    $("dashboardContent").hidden = true;
-    $("statusBadge").textContent = "Ready: Upload Excel Report";
-    $("saveStatus").textContent = "Saved report cleared";
-  });
-
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || "null");
-
-    if (saved && saved.employees && saved.dates) {
-      employees = saved.employees;
-      dates = saved.dates;
-      window.attFile = saved.fileName || "Saved report";
-
-      fillSelect("filterShift",employees.flatMap(e=>e.days.map(d=>d.shift)),"All Shifts");
-      fillSelect("filterDept",employees.map(e=>e.dept),"All Departments");
-
-      render();
-      $("saveStatus").textContent = "Previous report restored";
-    }
-  } catch (error) {
-    console.warn("Saved report restore error",error);
   }
-});
 
+  function init() {
+    const input = $("excelFile");
+
+    if (input) {
+      input.addEventListener("change", e => {
+        handleFile(e.target.files[0]);
+      });
+    }
+
+    const drop = $("uploadArea");
+
+    if (drop) {
+      drop.addEventListener("dragover", e => {
+        e.preventDefault();
+        drop.classList.add("drag");
+      });
+
+      drop.addEventListener("dragleave", () => {
+        drop.classList.remove("drag");
+      });
+
+      drop.addEventListener("drop", e => {
+        e.preventDefault();
+        drop.classList.remove("drag");
+
+        handleFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    const clear = $("clearSaved");
+
+    if (clear) {
+      clear.addEventListener("click", () => {
+        if (confirm("Saved attendance report delete karna hai?")) {
+          localStorage.removeItem(STORAGE_KEY);
+
+          state.employees = [];
+          state.dates = [];
+          state.fileName = "";
+
+          if ($("dashboard")) {
+            $("dashboard").hidden = true;
+          }
+
+          setText("saveStatus", "Saved report cleared");
+        }
+      });
+    }
+
+    restoreSaved();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
 })();
-```
