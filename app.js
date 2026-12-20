@@ -1,5 +1,5 @@
 const GRACE_MINS = 10;
-const STORAGE_KEY = 'attendance_dashboard_records_v1';
+const STORAGE_KEY = 'attendance_dashboard_records_v2';
 
 const SHIFTS = {
   A: { start: 420,  end: 960,  overnight: false },
@@ -26,16 +26,17 @@ function mapShiftCode(shiftStr, statusStr) {
   const st = String(statusStr || '').trim().toUpperCase();
   const sh = String(shiftStr || '').trim().toUpperCase();
 
-  if (st === 'O/O' || st === 'OFF' || st === 'WO' || sh === 'O/O' || sh === 'OFF' || sh === 'WO') {
+  if (st === 'O/O' || st === 'OFF' || st === 'WO' || st === 'W/O' || sh === 'O/O' || sh === 'OFF' || sh === 'WO' || sh === 'W/O') {
     return 'OFF';
   }
-  if (sh === 'A' || sh === 'B' || sh === 'C' || sh === 'D' || sh === 'G') return sh;
+  if (['A', 'B', 'C', 'D', 'G'].includes(sh)) return sh;
+  if (['A', 'B', 'C', 'D', 'G'].includes(st)) return st;
 
-  if (sh.startsWith('07:') || sh.startsWith('7:') || sh.startsWith('A')) return 'A';
-  if (sh.startsWith('08:') || sh.startsWith('8:') || sh.startsWith('G')) return 'G';
-  if (sh.startsWith('14:') || sh.startsWith('2:') || sh.startsWith('B')) return 'B';
-  if (sh.startsWith('20:') || sh.startsWith('D')) return 'D';
-  if (sh.startsWith('22:') || sh.startsWith('10:') || sh.startsWith('C')) return 'C';
+  if (sh.startsWith('07:') || sh.startsWith('7:') || /^A/.test(sh) || sh.includes('SHIFT A')) return 'A';
+  if (sh.startsWith('08:') || sh.startsWith('8:') || /^G/.test(sh) || sh.includes('SHIFT G') || sh.includes('GEN')) return 'G';
+  if (sh.startsWith('14:') || sh.startsWith('2:') || /^B/.test(sh) || sh.includes('SHIFT B')) return 'B';
+  if (sh.startsWith('20:') || /^D/.test(sh) || sh.includes('SHIFT D')) return 'D';
+  if (sh.startsWith('22:') || sh.startsWith('10:') || /^C/.test(sh) || sh.includes('SHIFT C')) return 'C';
 
   return 'G';
 }
@@ -44,9 +45,11 @@ function parseTimeToMins(val) {
   if (val === '' || val === null || val === undefined) return null;
   if (typeof val === 'number') {
     const frac = val % 1;
+    if (frac === 0 && val > 0 && val <= 24) return Math.round(val * 60);
     return Math.round(frac * 1440);
   }
   const str = String(val).trim();
+  if (!str || str === '-' || str === '--:--' || str === '00:00') return null;
   const match = str.match(/(\d{1,2}):(\d{2})/);
   if (!match) return null;
   let h = parseInt(match[1], 10);
@@ -57,12 +60,13 @@ function parseTimeToMins(val) {
 }
 
 function parseDurationToMins(val) {
-  if (!val && val !== 0) return 0;
+  if (val === '' || val === null || val === undefined) return 0;
   if (typeof val === 'number') {
-    if (val < 1) return Math.round(val * 1440);
+    if (val > 0 && val < 1) return Math.round(val * 1440);
     return Math.round(val * 60);
   }
   const str = String(val).trim();
+  if (!str || str === '-') return 0;
   if (str.includes(':')) {
     const parts = str.split(':').map(Number);
     return (parts[0] || 0) * 60 + (parts[1] || 0);
@@ -86,7 +90,6 @@ function parseExcelDate(val) {
   }
   const str = String(val).trim();
 
-  // Match "01st Nov", "2nd Nov", "03rd Nov", "15 Nov", "01-Nov-2025"
   const ordMatch = str.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s\-/]+([a-zA-Z]{3,9})(?:[\s\-/,]+(\d{2,4}))?$/i);
   if (ordMatch) {
     const day = ordMatch[1].padStart(2, '0');
@@ -99,14 +102,12 @@ function parseExcelDate(val) {
     }
   }
 
-  // Match YYYY-MM-DD
-  const ymd = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  const ymd = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (ymd) {
     return ymd[1] + '-' + ymd[2].padStart(2, '0') + '-' + ymd[3].padStart(2, '0');
   }
 
-  // Match DD-MM-YYYY or DD/MM/YYYY
-  const dmy = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+  const dmy = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
   if (dmy) {
     const day = dmy[1].padStart(2, '0');
     const mon = dmy[2].padStart(2, '0');
@@ -119,6 +120,53 @@ function parseExcelDate(val) {
     return d.toISOString().split('T')[0];
   }
   return null;
+}
+
+function extractTimesFromCell(str) {
+  if (!str) return [];
+  const matches = String(str).match(/\d{1,2}:\d{2}(?::\d{2})?/g);
+  return matches || [];
+}
+
+function classifyCellToken(rawText, defaultShift, hasWorkOrPunch) {
+  const upper = String(rawText || '').trim().toUpperCase();
+  const clean = upper.replace(/[()\[\],;/\]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const tokens = clean.split(' ').filter(Boolean);
+
+  if (
+    upper.includes('O/O') || upper.includes('W/O') ||
+    tokens.some(t => ['OFF', 'WO', 'WEEKOFF', 'WOFF'].includes(t))
+  ) {
+    return { status: 'OFF', shift: 'OFF' };
+  }
+  if (tokens.some(t => ['H', 'HOL', 'HOLIDAY', 'PH', 'NH'].includes(t))) {
+    return { status: 'H', shift: 'OFF' };
+  }
+
+  if (
+    upper.includes('C-OFF') || upper.includes('COFF') || upper.includes('C/OFF') ||
+    tokens.some(t => ['COFF', 'C-OFF', 'COMP'].includes(t))
+  ) {
+    return { status: 'C-OFF', shift: defaultShift };
+  }
+  if (tokens.some(t => ['CL', 'CASUAL'].includes(t))) return { status: 'CL', shift: defaultShift };
+  if (tokens.some(t => ['SL', 'SICK'].includes(t))) return { status: 'SL', shift: defaultShift };
+  if (tokens.some(t => ['PL', 'EL', 'PRIVILEGE', 'EARNED'].includes(t))) return { status: 'PL', shift: defaultShift };
+  if (tokens.some(t => ['LWP', 'ABS', 'ABSENT', 'AB', 'LOP'].includes(t))) return { status: 'LWP', shift: defaultShift };
+  if (tokens.some(t => ['AR', 'OD', 'REG', 'REGULARIZED'].includes(t))) return { status: 'AR', shift: defaultShift };
+
+  const shiftToken = tokens.find(t => ['A', 'B', 'C', 'D', 'G'].includes(t));
+  const resolvedShift = shiftToken || mapShiftCode(defaultShift, '');
+
+  if (
+    shiftToken ||
+    hasWorkOrPunch ||
+    tokens.some(t => ['P', 'PRESENT', 'PR', 'HD', 'HALFDAY', '1', '1.0'].includes(t))
+  ) {
+    return { status: 'P', shift: resolvedShift };
+  }
+
+  return { status: 'LWP', shift: defaultShift };
 }
 
 function calculatePunctuality(shiftCode, inTimeVal, outTimeVal, excelLateVal, excelEarlyVal) {
@@ -160,19 +208,6 @@ function calculatePunctuality(shiftCode, inTimeVal, outTimeVal, excelLateVal, ex
   };
 }
 
-function normalizeStatus(shiftCode, rawStatus, hasWorkOrIn) {
-  const st = String(rawStatus || '').trim().toUpperCase();
-  if (shiftCode === 'OFF' || st === 'O/O' || st === 'OFF' || st === 'WO' || st === 'WEEKOFF') return 'OFF';
-  if (st === 'H' || st === 'HOLIDAY' || st === 'PH') return 'H';
-  if (st === 'CL' || st === 'SL' || st === 'PL' || st === 'C-OFF' || st === 'COFF' || st === 'EL' || st === 'LEAVE') {
-    return st === 'COFF' ? 'C-OFF' : st;
-  }
-  if (st === 'AR' || st === 'REG' || st === 'OD') return 'AR';
-  if (st === 'LWP' || st === 'ABSENT' || st === 'AB' || (st === 'A' && !hasWorkOrIn)) return 'LWP';
-  if (st === 'P' || st === 'PRESENT' || st === 'A' || st === 'B' || st === 'C' || st === 'D' || st === 'G' || hasWorkOrIn) return 'P';
-  return 'LWP';
-}
-
 function switchTab(tab, btn) {
   document.querySelectorAll('.subnav button').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
@@ -195,10 +230,25 @@ function handleFileSelect(e) {
     try {
       const data = new Uint8Array(evt.target.result);
       const workbook = XLSX.read(data, { type: 'array' });
-      const sheetName = workbook.SheetNames[0];
-      const sheet = workbook.Sheets[sheetName];
-      const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-      processExcelRows(rows);
+
+      let allParsed = [];
+      for (const sheetName of workbook.SheetNames) {
+        const sheet = workbook.Sheets[sheetName];
+        const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+        if (!matrix || matrix.length < 2) continue;
+        const sheetRecords = parseMatrixSheet(matrix);
+        if (sheetRecords.length > 0) {
+          allParsed = allParsed.concat(sheetRecords);
+        }
+      }
+
+      if (!allParsed.length) {
+        alert('Excel file me valid attendance records nahi mile. Kripya file ka format check karein.');
+        setStatusText('No valid records found in Excel.');
+        return;
+      }
+
+      loadRecords(allParsed, true);
     } catch (err) {
       setStatusText('Error reading Excel file.');
       alert('Excel file padhne me error aaya: ' + err.message);
@@ -207,118 +257,187 @@ function handleFileSelect(e) {
   reader.readAsArrayBuffer(file);
 }
 
-function getFieldVal(row, candidates) {
-  const keys = Object.keys(row);
-  const exact = keys.find(k => candidates.some(c => k.toLowerCase().trim() === c));
-  if (exact) return row[exact];
-  const partial = keys.find(k => candidates.some(c => k.toLowerCase().includes(c)));
-  return partial ? row[partial] : '';
+function findHeaderRowIndex(matrix) {
+  let bestIdx = 0;
+  let bestScore = -1;
+
+  for (let i = 0; i < Math.min(matrix.length, 15); i++) {
+    const row = matrix[i] || [];
+    let score = 0;
+    let dateCols = 0;
+    row.forEach(cell => {
+      const s = String(cell || '').trim().toLowerCase();
+      if (!s) return;
+      if (['emp code', 'code', 'emp id', 'employee code', 'card no', 'id'].includes(s)) score += 5;
+      if (['emp name', 'name', 'employee name', 'employee'].includes(s)) score += 5;
+      if (['department', 'dept', 'shift', 'date', 'in time', 'out time', 'status'].includes(s)) score += 3;
+      if (parseExcelDate(cell) !== null) dateCols++;
+    });
+    if (dateCols >= 3) score += dateCols * 2;
+    if (score > bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
 }
 
-function processExcelRows(rows) {
-  if (!rows || !rows.length) {
-    alert('Excel sheet khali hai!');
-    return;
+function findColIndex(headers, candidates) {
+  for (const c of candidates) {
+    const idx = headers.findIndex(h => h === c);
+    if (idx !== -1) return idx;
   }
+  for (const c of candidates) {
+    const idx = headers.findIndex(h => h.includes(c));
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
 
-  const sampleKeys = Object.keys(rows[0]);
-  const dateColumns = sampleKeys.filter(k => parseExcelDate(k) !== null);
+function parseMatrixSheet(matrix) {
+  const headerIdx = findHeaderRowIndex(matrix);
+  const rawHeaders = matrix[headerIdx].map(h => String(h || '').trim());
+  const headers = rawHeaders.map(h => h.toLowerCase());
+
+  const dateCols = [];
+  rawHeaders.forEach((h, idx) => {
+    const d = parseExcelDate(h);
+    if (d) dateCols.push({ idx, date: d });
+  });
+
+  const codeIdx = findColIndex(headers, ['emp code', 'employee code', 'code', 'emp id', 'card no', 'id']);
+  const nameIdx = findColIndex(headers, ['emp name', 'employee name', 'name', 'employee']);
+  const deptIdx = findColIndex(headers, ['department', 'dept', 'division', 'section', 'designation']);
+  const shiftIdx = findColIndex(headers, ['shift', 'shift code', 'timing']);
+  const workedIdx = findColIndex(headers, ['worked hours', 'work hours', 'total hours', 'net hrs', 'working hours', 'duration']);
+  const lateIdx = findColIndex(headers, ['no. of late comings', 'late comings', 'late days', 'late count', 'late', 'late mins']);
+  const earlyIdx = findColIndex(headers, ['early exit', 'early exits', 'early out', 'early count', 'early', 'early mins']);
+
   let parsed = [];
 
-  if (dateColumns.length >= 3) {
-    // Matrix / Register Format (01st Nov ... 30th Nov)
-    rows.forEach((r, idx) => {
-      const empCode = String(getFieldVal(r, ['emp code', 'code', 'id', 'card no']) || ('EMP' + (idx + 1))).trim();
-      const empName = String(getFieldVal(r, ['emp name', 'name', 'employee']) || empCode).trim();
-      if (!empName || empName.toLowerCase() === 'total') return;
+  if (dateCols.length >= 3) {
+    let currentEmp = null;
 
-      const dept = String(getFieldVal(r, ['department', 'dept', 'designation']) || 'General').trim();
-      const defaultShift = String(getFieldVal(r, ['shift', 'timing']) || 'G').trim();
+    for (let r = headerIdx + 1; r < matrix.length; r++) {
+      const row = matrix[r] || [];
+      if (row.every(c => String(c || '').trim() === '')) continue;
 
-      const totalWorkedMins = parseDurationToMins(getFieldVal(r, ['worked hours', 'work hours', 'total hours']));
-      const lateCountVal = parseInt(getFieldVal(r, ['no. of late comings', 'late comings', 'late']), 10) || 0;
-      const earlyCountVal = parseInt(getFieldVal(r, ['early exit', 'early out', 'early']), 10) || 0;
+      const rawCode = codeIdx !== -1 ? String(row[codeIdx] || '').trim() : '';
+      const rawName = nameIdx !== -1 ? String(row[nameIdx] || '').trim() : '';
+      const rowLabel = (rawCode + ' ' + rawName).toLowerCase();
 
-      let empPresentDays = [];
+      if (rowLabel.includes('total') || rowLabel.includes('grand') || rowLabel.includes('summary')) continue;
 
-      dateColumns.forEach(colKey => {
-        const dateStr = parseExcelDate(colKey);
-        const rawCell = String(r[colKey] || '').trim().toUpperCase();
-        if (!dateStr || !rawCell) return;
+      const isSubRow = !rawCode && !rawName && currentEmp !== null;
+      const isInSubRow = rowLabel.includes('in time') || rowLabel.includes('punch in') || rowLabel.includes('arrival');
+      const isOutSubRow = rowLabel.includes('out time') || rowLabel.includes('punch out') || rowLabel.includes('departure');
 
-        const cleanVal = rawCell.replace(/[()]/g, ' ').trim();
-        const tokens = cleanVal.split(/\s+/);
-        const firstTok = tokens[0];
-        const secondTok = tokens.length > 1 ? tokens[1] : '';
+      if ((isSubRow || isInSubRow || isOutSubRow) && currentEmp) {
+        dateCols.forEach(dc => {
+          const cellVal = row[dc.idx];
+          const times = extractTimesFromCell(cellVal);
+          const rec = currentEmp.recordsByDate[dc.date];
+          if (!rec || !times.length) return;
 
-        let shiftCode = mapShiftCode(defaultShift, firstTok);
-        if (['A', 'B', 'C', 'D', 'G'].includes(secondTok)) {
-          shiftCode = secondTok;
-        } else if (['A', 'B', 'C', 'D', 'G'].includes(firstTok)) {
-          shiftCode = firstTok;
-        }
+          if (isInSubRow) {
+            rec._inTime = times[0];
+          } else if (isOutSubRow) {
+            rec._outTime = times[times.length - 1];
+          } else {
+            if (!rec._inTime) rec._inTime = times[0];
+            if (times.length > 1) rec._outTime = times[times.length - 1];
+          }
+        });
+        continue;
+      }
 
-        const isPresentCell = ['P', 'PRESENT', 'A', 'B', 'C', 'D', 'G'].includes(firstTok);
-        const normStatus = normalizeStatus(shiftCode, firstTok, isPresentCell);
+      if (currentEmp) finalizeEmployeeMatrixRecords(currentEmp);
+
+      const empCode = rawCode || ('EMP' + r);
+      const empName = rawName || empCode;
+      const dept = deptIdx !== -1 && String(row[deptIdx] || '').trim() ? String(row[deptIdx]).trim() : 'General';
+      const defaultShift = shiftIdx !== -1 ? mapShiftCode(row[shiftIdx], '') : 'G';
+      const totalWorkedMins = workedIdx !== -1 ? parseDurationToMins(row[workedIdx]) : 0;
+      const lateCountVal = lateIdx !== -1 ? (parseInt(row[lateIdx], 10) || 0) : 0;
+      const earlyCountVal = earlyIdx !== -1 ? (parseInt(row[earlyIdx], 10) || 0) : 0;
+
+      currentEmp = {
+        empCode,
+        empName,
+        dept,
+        defaultShift,
+        totalWorkedMins,
+        lateCountVal,
+        earlyCountVal,
+        recordsByDate: {}
+      };
+
+      dateCols.forEach(dc => {
+        const cellVal = row[dc.idx];
+        const cellStr = String(cellVal || '').trim();
+        if (!cellStr) return;
+
+        const times = extractTimesFromCell(cellStr);
+        const hasPunch = times.length > 0;
+        const { status, shift } = classifyCellToken(cellStr, defaultShift, hasPunch);
 
         const rec = {
           empCode,
           empName,
           dept,
-          date: dateStr,
-          shift: shiftCode,
-          status: normStatus,
-          workMins: (normStatus === 'P' || normStatus === 'AR') ? 540 : 0,
+          date: dc.date,
+          shift,
+          status,
+          workMins: (status === 'P' || status === 'AR') ? 540 : 0,
           lateMins: 0,
           earlyMins: 0,
-          inDiff: normStatus === 'P' ? 0 : null,
-          judgedIn: normStatus === 'P',
-          judgedOut: normStatus === 'P'
+          inDiff: status === 'P' ? 0 : null,
+          judgedIn: status === 'P',
+          judgedOut: status === 'P',
+          _inTime: times[0] || null,
+          _outTime: times.length > 1 ? times[times.length - 1] : null
         };
 
-        if (normStatus === 'P') empPresentDays.push(rec);
+        currentEmp.recordsByDate[dc.date] = rec;
         parsed.push(rec);
       });
+    }
 
-      // Distribute summary metrics across present days if provided
-      if (empPresentDays.length > 0) {
-        if (totalWorkedMins > 0) {
-          const avgM = Math.round(totalWorkedMins / empPresentDays.length);
-          empPresentDays.forEach(d => { d.workMins = avgM; });
-        }
-        for (let i = 0; i < Math.min(lateCountVal, empPresentDays.length); i++) {
-          empPresentDays[i].lateMins = 20;
-          empPresentDays[i].inDiff = 20;
-        }
-        for (let i = 0; i < Math.min(earlyCountVal, empPresentDays.length); i++) {
-          empPresentDays[i].earlyMins = 15;
-        }
-      }
-    });
+    if (currentEmp) finalizeEmployeeMatrixRecords(currentEmp);
   } else {
-    // Row-wise / Daily Log Format (Date, Emp Code, Emp Name, Shift, In Time, Out Time, Status...)
-    rows.forEach((r, idx) => {
-      const dateRaw = getFieldVal(r, ['date', 'att date', 'attendance date', 'day']);
-      const dateStr = parseExcelDate(dateRaw);
-      if (!dateStr) return;
+    const dateIdx = findColIndex(headers, ['date', 'att date', 'attendance date', 'punch date', 'day']);
+    const statusIdx = findColIndex(headers, ['status', 'attendance', 'att status', 'att', 'remark', 'leave']);
+    const inIdx = findColIndex(headers, ['in time', 'in', 'punch in', 'check in', 'first in', 'arrival', 'time in']);
+    const outIdx = findColIndex(headers, ['out time', 'out', 'punch out', 'check out', 'last out', 'departure', 'time out']);
+    const punchAllIdx = findColIndex(headers, ['punches', 'punch', 'logs', 'swipe']);
 
-      const empCode = String(getFieldVal(r, ['emp code', 'code', 'id', 'card no']) || ('EMP' + (idx + 1))).trim();
-      const empName = String(getFieldVal(r, ['emp name', 'name', 'employee']) || empCode).trim();
-      if (!empName || empName.toLowerCase() === 'total') return;
+    if (dateIdx === -1) return [];
 
-      const dept = String(getFieldVal(r, ['department', 'dept', 'designation']) || 'General').trim();
-      const rawShift = getFieldVal(r, ['shift', 'timing']);
-      const rawStatus = getFieldVal(r, ['status', 'attendance', 'att status', 'remark']);
-      const inTime = getFieldVal(r, ['in time', 'in', 'punch in', 'check in', 'arrival']);
-      const outTime = getFieldVal(r, ['out time', 'out', 'punch out', 'check out', 'departure']);
-      const workRaw = getFieldVal(r, ['worked hours', 'work hours', 'total hours', 'duration', 'net hrs']);
-      const excelLate = getFieldVal(r, ['late', 'late mins', 'late by']);
-      const excelEarly = getFieldVal(r, ['early', 'early exit', 'early by']);
+    for (let r = headerIdx + 1; r < matrix.length; r++) {
+      const row = matrix[r] || [];
+      const dateStr = parseExcelDate(row[dateIdx]);
+      if (!dateStr) continue;
 
-      const shiftCode = mapShiftCode(rawShift, rawStatus);
-      let workMins = parseDurationToMins(workRaw);
+      const empCode = codeIdx !== -1 && String(row[codeIdx] || '').trim() ? String(row[codeIdx]).trim() : ('EMP' + r);
+      const empName = nameIdx !== -1 && String(row[nameIdx] || '').trim() ? String(row[nameIdx]).trim() : empCode;
+      if (empName.toLowerCase() === 'total') continue;
+
+      const dept = deptIdx !== -1 && String(row[deptIdx] || '').trim() ? String(row[deptIdx]).trim() : 'General';
+      const rawShift = shiftIdx !== -1 ? row[shiftIdx] : '';
+      const rawStatus = statusIdx !== -1 ? row[statusIdx] : '';
+
+      let inTime = inIdx !== -1 ? row[inIdx] : '';
+      let outTime = outIdx !== -1 ? row[outIdx] : '';
+
+      if ((!inTime || !outTime) && punchAllIdx !== -1) {
+        const times = extractTimesFromCell(row[punchAllIdx]);
+        if (!inTime && times.length > 0) inTime = times[0];
+        if (!outTime && times.length > 1) outTime = times[times.length - 1];
+      }
+
       const inMins = parseTimeToMins(inTime);
       const outMins = parseTimeToMins(outTime);
+      let workMins = workedIdx !== -1 ? parseDurationToMins(row[workedIdx]) : 0;
 
       if (!workMins && inMins !== null && outMins !== null) {
         let diff = outMins - inMins;
@@ -326,14 +445,19 @@ function processExcelRows(rows) {
         workMins = diff;
       }
 
-      const hasWorkOrIn = workMins > 0 || inMins !== null;
-      const normStatus = normalizeStatus(shiftCode, rawStatus, hasWorkOrIn);
-      if ((normStatus === 'P' || normStatus === 'AR') && workMins === 0) {
+      const hasWorkOrPunch = workMins > 0 || inMins !== null || outMins !== null;
+      const combinedHint = `${rawStatus} ${rawShift}`;
+      const defaultShift = mapShiftCode(rawShift, rawStatus);
+      const { status, shift } = classifyCellToken(combinedHint, defaultShift, hasWorkOrPunch);
+
+      if ((status === 'P' || status === 'AR') && workMins === 0) {
         workMins = 540;
       }
 
-      const punc = (normStatus === 'P')
-        ? calculatePunctuality(shiftCode, inTime, outTime, excelLate, excelEarly)
+      const excelLate = lateIdx !== -1 ? row[lateIdx] : '';
+      const excelEarly = earlyIdx !== -1 ? row[earlyIdx] : '';
+      const punc = (status === 'P')
+        ? calculatePunctuality(shift, inTime, outTime, excelLate, excelEarly)
         : { lateMins: 0, earlyMins: 0, inDiff: null, judgedIn: false, judgedOut: false };
 
       parsed.push({
@@ -341,25 +465,64 @@ function processExcelRows(rows) {
         empName,
         dept,
         date: dateStr,
-        shift: shiftCode,
-        status: normStatus,
-        workMins: (normStatus === 'P' || normStatus === 'AR') ? workMins : 0,
+        shift,
+        status,
+        workMins: (status === 'P' || status === 'AR') ? workMins : 0,
         lateMins: punc.lateMins,
         earlyMins: punc.earlyMins,
         inDiff: punc.inDiff,
         judgedIn: punc.judgedIn,
         judgedOut: punc.judgedOut
       });
-    });
+    }
   }
 
-  if (!parsed.length) {
-    alert('Excel file me valid attendance records nahi mile. Kripya column headers check karein.');
-    setStatusText('No valid records found in Excel.');
-    return;
-  }
+  return parsed;
+}
 
-  loadRecords(parsed, true);
+function finalizeEmployeeMatrixRecords(emp) {
+  const recs = Object.values(emp.recordsByDate);
+  let hasExplicitPunches = false;
+
+  recs.forEach(r => {
+    if (r._inTime || r._outTime) {
+      hasExplicitPunches = true;
+      if (r.status === 'LWP') r.status = 'P';
+      if (r.shift === 'OFF') r.shift = emp.defaultShift;
+
+      const inM = parseTimeToMins(r._inTime);
+      const outM = parseTimeToMins(r._outTime);
+      if (inM !== null && outM !== null) {
+        let diff = outM - inM;
+        if (diff < 0) diff += 1440;
+        r.workMins = diff;
+      }
+
+      const punc = calculatePunctuality(r.shift, r._inTime, r._outTime, null, null);
+      r.lateMins = punc.lateMins;
+      r.earlyMins = punc.earlyMins;
+      r.inDiff = punc.inDiff;
+      r.judgedIn = punc.judgedIn;
+      r.judgedOut = punc.judgedOut;
+    }
+    delete r._inTime;
+    delete r._outTime;
+  });
+
+  const finalPresent = recs.filter(r => r.status === 'P');
+  if (finalPresent.length > 0 && !hasExplicitPunches) {
+    if (emp.totalWorkedMins > 0) {
+      const avgM = Math.round(emp.totalWorkedMins / finalPresent.length);
+      finalPresent.forEach(d => { d.workMins = avgM; });
+    }
+    for (let i = 0; i < Math.min(emp.lateCountVal, finalPresent.length); i++) {
+      finalPresent[i].lateMins = 20;
+      finalPresent[i].inDiff = 20;
+    }
+    for (let i = 0; i < Math.min(emp.earlyCountVal, finalPresent.length); i++) {
+      finalPresent[i].earlyMins = 15;
+    }
+  }
 }
 
 function loadRecords(records, saveLocal = false) {
@@ -484,7 +647,6 @@ function renderDashboard() {
 function renderCharts(recs) {
   if (typeof Chart === 'undefined') return;
 
-  // 1 & 2: Monthly Trend & Monthly Hours
   const byMonth = {};
   recs.forEach(r => {
     const m = r.date.slice(0, 7);
@@ -518,7 +680,6 @@ function renderCharts(recs) {
     ]
   }, { scales: { y: { beginAtZero: true } } });
 
-  // 3: Punch-in distribution
   const buckets = { 'Early (>5m)': 0, 'On Time (-5 to +10m)': 0, 'Late (11-30m)': 0, 'Late (>30m)': 0 };
   recs.forEach(r => {
     if (r.status !== 'P' || !r.judgedIn) return;
@@ -539,7 +700,6 @@ function renderCharts(recs) {
     }]
   });
 
-  // 4: Leave & absence by weekday
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const wdStats = Array.from({ length: 7 }, () => ({ rostered: 0, unavail: 0 }));
   recs.forEach(r => {
@@ -668,7 +828,7 @@ function renderRegisterTable(recs) {
       const cells = dates.map(d => {
         const rec = emp.map[d];
         if (!rec) return '<td>-</td>';
-        const label = rec.status === 'P' ? `P (${rec.shift})` : rec.status;
+        const label = rec.status === 'P' ? rec.shift : rec.status;
         return `<td><span class="badge st-${rec.status}">${label}</span></td>`;
       }).join('');
       return `<tr>
@@ -723,7 +883,6 @@ async function initDashboard() {
     document.getElementById(id).addEventListener('change', renderDashboard);
   });
 
-  // 1. Try fetching data.json from GitHub repo root
   try {
     const res = await fetch('data.json?t=' + Date.now());
     if (res.ok) {
@@ -733,11 +892,8 @@ async function initDashboard() {
         return;
       }
     }
-  } catch (e) {
-    // Fallback to localStorage if data.json not present yet
-  }
+  } catch (e) {}
 
-  // 2. Fallback to LocalStorage
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
