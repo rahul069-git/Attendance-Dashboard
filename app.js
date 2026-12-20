@@ -1,12 +1,6 @@
-// ==========================================
-// 1. CLOUD STORAGE CONFIG (Optional)
-// ==========================================
-const JSONBIN_BIN_ID = 'YOUR_BIN_ID_HERE';
-const JSONBIN_API_KEY = 'YOUR_MASTER_KEY_HERE';
-
+```javascript
 const GRACE_MINS = 10; // 10 minutes grace period
 
-// Shift Definitions (Start & End in minutes from midnight)
 const SHIFTS = {
   A: { start: 7 * 60,  end: 16 * 60, overnight: false }, // 07:00 to 16:00
   G: { start: 8 * 60,  end: 17 * 60, overnight: false }, // 08:00 to 17:00
@@ -15,7 +9,7 @@ const SHIFTS = {
   C: { start: 22 * 60, end: 7 * 60,  overnight: true  }  // 22:00 to 07:00
 };
 
-let rawRecords = [];
+let rawRecords = new Array();
 let charts = {};
 
 function setStatusText(msg) {
@@ -23,7 +17,6 @@ function setStatusText(msg) {
   if (el) el.textContent = msg;
 }
 
-// Map Excel Shift string/timing to A, B, C, D, G, OFF
 function mapShiftCode(shiftStr, statusStr) {
   const st = String(statusStr || '').trim().toUpperCase();
   const sh = String(shiftStr || '').trim().toUpperCase();
@@ -31,7 +24,7 @@ function mapShiftCode(shiftStr, statusStr) {
   if (st === 'O/O' || st === 'OFF' || st === 'WO' || sh === 'O/O' || sh === 'OFF' || sh === 'WO') {
     return 'OFF';
   }
-  if (['A', 'B', 'C', 'D', 'G'].includes(sh)) return sh;
+  if (sh === 'A' || sh === 'B' || sh === 'C' || sh === 'D' || sh === 'G') return sh;
 
   if (sh.startsWith('07:') || sh.startsWith('7:') || sh.startsWith('A')) return 'A';
   if (sh.startsWith('08:') || sh.startsWith('8:') || sh.startsWith('G')) return 'G';
@@ -77,7 +70,7 @@ function formatMinsToHHMM(mins) {
   if (!mins || mins <= 0) return '0:00';
   const h = Math.floor(mins / 60);
   const m = Math.round(mins % 60);
-  return `${h}:${String(m).padStart(2, '0')}`;
+  return h + ':' + String(m).padStart(2, '0');
 }
 
 function parseExcelDate(val) {
@@ -92,7 +85,7 @@ function parseExcelDate(val) {
     const day = dmy[1].padStart(2, '0');
     const mon = dmy[2].padStart(2, '0');
     const yr = dmy[3].length === 2 ? '20' + dmy[3] : dmy[3];
-    return `${yr}-${mon}-${day}`;
+    return yr + '-' + mon + '-' + day;
   }
   const d = new Date(str);
   if (!isNaN(d.getTime()) && str.length >= 6) {
@@ -129,19 +122,19 @@ function calculatePunctuality(shiftCode, inTimeVal, outTimeVal, excelLateVal, ex
     earlyMins = parseDurationToMins(excelEarlyVal);
   }
 
-  return { lateMins, earlyMins };
+  return { lateMins: lateMins, earlyMins: earlyMins };
 }
 
 function normalizeStatus(shiftCode, rawStatus, hasWorkOrIn) {
   const st = String(rawStatus || '').trim().toUpperCase();
   if (shiftCode === 'OFF' || st === 'O/O' || st === 'OFF' || st === 'WO') return 'OFF';
   if (st === 'H' || st === 'HOLIDAY') return 'H';
-  if (['CL', 'SL', 'PL', 'C-OFF', 'COFF', 'EL'].includes(st)) {
+  if (st === 'CL' || st === 'SL' || st === 'PL' || st === 'C-OFF' || st === 'COFF' || st === 'EL') {
     return st === 'COFF' ? 'C-OFF' : st;
   }
   if (st === 'AR' || st === 'REG') return 'AR';
   if (st === 'LWP' || st === 'ABSENT' || (st === 'A' && !hasWorkOrIn)) return 'LWP';
-  if (['P', 'PRESENT', 'A', 'B', 'C', 'D', 'G'].includes(st) || hasWorkOrIn) return 'P';
+  if (st === 'P' || st === 'PRESENT' || st === 'A' || st === 'B' || st === 'C' || st === 'D' || st === 'G' || hasWorkOrIn) return 'P';
   return 'LWP';
 }
 
@@ -155,7 +148,12 @@ function switchTab(tab, btn) {
 function handleFileSelect(e) {
   const file = e.target.files[0];
   if (!file) return;
-  setStatusText(`Reading "${file.name}"...`);
+  setStatusText('Reading "' + file.name + '"...');
+
+  if (typeof XLSX === 'undefined') {
+    alert('Error: xlsx.full.min.js load nahi hua hai!');
+    return;
+  }
 
   const reader = new FileReader();
   reader.onload = function (evt) {
@@ -174,7 +172,7 @@ function handleFileSelect(e) {
   reader.readAsArrayBuffer(file);
 }
 
-async function processExcelRows(rows) {
+function processExcelRows(rows) {
   if (!rows || !rows.length) {
     alert('Excel sheet khali hai!');
     return;
@@ -182,10 +180,10 @@ async function processExcelRows(rows) {
 
   const sampleKeys = Object.keys(rows[0]);
   const dateColumns = sampleKeys.filter(k => parseExcelDate(k) !== null);
-  let parsed = [];
+  let parsed = new Array();
 
   if (dateColumns.length >= 3) {
-    // Matrix Format (Dates in columns)
+    // Matrix Format (Dates across columns)
     rows.forEach((r, idx) => {
       const keys = Object.keys(r);
       const getVal = (candidates) => {
@@ -193,7 +191,7 @@ async function processExcelRows(rows) {
         return k ? r[k] : '';
       };
 
-      const empCode = String(getVal(['code', 'id', 'emp']) || `EMP${idx + 1}`).trim();
+      const empCode = String(getVal(['code', 'id', 'emp']) || ('EMP' + (idx + 1))).trim();
       const empName = String(getVal(['name', 'employee']) || empCode).trim();
       const dept = String(getVal(['dept', 'department']) || 'General').trim();
       const defaultShift = String(getVal(['shift', 'timing']) || 'G').trim();
@@ -203,11 +201,9 @@ async function processExcelRows(rows) {
         const cellVal = String(r[colKey] || '').trim().toUpperCase();
         if (!dateStr || !cellVal) return;
 
-        const shiftCode = ['A', 'B', 'C', 'D', 'G'].includes(cellVal)
-          ? cellVal
-          : mapShiftCode(defaultShift, cellVal);
-
-        const normStatus = normalizeStatus(shiftCode, cellVal, ['A', 'B', 'C', 'D', 'G', 'P'].includes(cellVal));
+        const isShiftLetter = (cellVal === 'A' || cellVal === 'B' || cellVal === 'C' || cellVal === 'D' || cellVal === 'G');
+        const shiftCode = isShiftLetter ? cellVal : mapShiftCode(defaultShift, cellVal);
+        const normStatus = normalizeStatus(shiftCode, cellVal, isShiftLetter || cellVal === 'P');
 
         parsed.push({
           empCode: empCode,
@@ -224,17 +220,19 @@ async function processExcelRows(rows) {
     });
   } else {
     // Row-wise Format
-    parsed = rows.map((r, idx) => {
+    rows.forEach((r, idx) => {
       const keys = Object.keys(r);
       const getVal = (candidates) => {
         const k = keys.find(key => candidates.some(c => key.toLowerCase().includes(c)));
         return k ? r[k] : '';
       };
 
-      const empCode = String(getVal(['code', 'id', 'emp id', 'emp_code']) || `EMP${idx + 1}`).trim();
+      const empCode = String(getVal(['code', 'id', 'emp id', 'emp_code']) || ('EMP' + (idx + 1))).trim();
       const empName = String(getVal(['name', 'employee']) || empCode).trim();
       const dept = String(getVal(['dept', 'department']) || 'General').trim();
       const dateStr = parseExcelDate(getVal(['date', 'day', 'att_date']));
+      if (!dateStr) return;
+
       const rawShift = getVal(['shift', 'timing']);
       const rawStatus = String(getVal(['status', 'attendance', 'remark', 'leave']) || '').trim().toUpperCase();
       const inTime = getVal(['in time', 'in_time', 'punch in', 'in']);
@@ -257,7 +255,7 @@ async function processExcelRows(rows) {
       const normStatus = normalizeStatus(shiftCode, rawStatus, hasWorkOrIn);
       const punct = calculatePunctuality(shiftCode, inTime, outTime, excelLate, excelEarly);
 
-      return {
+      parsed.push({
         empCode: empCode,
         empName: empName,
         dept: dept,
@@ -266,9 +264,3 @@ async function processExcelRows(rows) {
         status: normStatus,
         workMins: workMins,
         lateMins: punct.lateMins,
-        earlyMins: punct.earlyMins
-      };
-    }).filter(r => r.date);
-  }
-
-  if (!parsed.length) {
