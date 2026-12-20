@@ -1,3 +1,4 @@
+```javascript
 const GRACE_MINS = 10;
 
 const SHIFTS = {
