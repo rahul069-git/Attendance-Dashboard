@@ -1,15 +1,15 @@
 ```javascript
-const GRACE_MINS = 10; // 10 minutes grace period
+const GRACE_MINS = 10;
 
 const SHIFTS = {
-  A: { start: 7 * 60,  end: 16 * 60, overnight: false }, // 07:00 to 16:00
-  G: { start: 8 * 60,  end: 17 * 60, overnight: false }, // 08:00 to 17:00
-  B: { start: 14 * 60, end: 23 * 60, overnight: false }, // 14:00 to 23:00
-  D: { start: 20 * 60, end: 5 * 60,  overnight: true  }, // 20:00 to 05:00
-  C: { start: 22 * 60, end: 7 * 60,  overnight: true  }  // 22:00 to 07:00
+  A: { start: 7 * 60,  end: 16 * 60, overnight: false },
+  G: { start: 8 * 60,  end: 17 * 60, overnight: false },
+  B: { start: 14 * 60, end: 23 * 60, overnight: false },
+  D: { start: 20 * 60, end: 5 * 60,  overnight: true  },
+  C: { start: 22 * 60, end: 7 * 60,  overnight: true  }
 };
 
-let rawRecords = new Array();
+let rawRecords = [];
 let charts = {};
 
 function setStatusText(msg) {
@@ -180,7 +180,7 @@ function processExcelRows(rows) {
 
   const sampleKeys = Object.keys(rows[0]);
   const dateColumns = sampleKeys.filter(k => parseExcelDate(k) !== null);
-  let parsed = new Array();
+  let parsed = [];
 
   if (dateColumns.length >= 3) {
     // Matrix Format (Dates across columns)
@@ -264,3 +264,10 @@ function processExcelRows(rows) {
         status: normStatus,
         workMins: workMins,
         lateMins: punct.lateMins,
+        earlyMins: punct.earlyMins
+      });
+    });
+  }
+
+  if (!parsed.length) {
+    setStatusText('No valid date rows found in Excel.');
