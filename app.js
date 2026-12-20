@@ -87,7 +87,6 @@ function parseExcelDate(val) {
     return d.toISOString().split('T')[0];
   }
   const str = String(val).trim();
-  // Handle DD-MM-YYYY or DD/MM/YYYY
   const dmy = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
   if (dmy) {
     const day = dmy[1].padStart(2, '0');
@@ -146,7 +145,6 @@ function normalizeStatus(shiftCode, rawStatus, hasWorkOrIn) {
   return 'LWP';
 }
 
-// Tab Switcher
 function switchTab(tab, btn) {
   document.querySelectorAll('.subnav button').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
@@ -154,39 +152,27 @@ function switchTab(tab, btn) {
   document.getElementById('tab-register').classList.toggle('hidden', tab !== 'register');
 }
 
-// File Upload Listener
-document.addEventListener('DOMContentLoaded', () => {
-  const fileInput = document.getElementById('excelInput');
-  if (fileInput) {
-    fileInput.addEventListener('change', function (e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      setStatusText(`Reading "${file.name}"...`);
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  setStatusText(`Reading "${file.name}"...`);
 
-      if (typeof XLSX === 'undefined') {
-        alert('Error: xlsx.full.min.js library load nahi hui hai!');
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = function (evt) {
-        try {
-          const data = new Uint8Array(evt.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const sheetName = workbook.SheetNames[0];
-          const sheet = workbook.Sheets[sheetName];
-          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-          processExcelRows(rows);
-        } catch (err) {
-          console.error(err);
-          setStatusText('Error reading Excel file.');
-          alert('Excel file padhne me error aaya: ' + err.message);
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    });
-  }
-});
+  const reader = new FileReader();
+  reader.onload = function (evt) {
+    try {
+      const data = new Uint8Array(evt.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      processExcelRows(rows);
+    } catch (err) {
+      setStatusText('Error reading Excel file.');
+      alert('Excel file padhne me error aaya: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
 
 async function processExcelRows(rows) {
   if (!rows || !rows.length) {
@@ -195,13 +181,11 @@ async function processExcelRows(rows) {
   }
 
   const sampleKeys = Object.keys(rows[0]);
-  // Check if Excel is Matrix/Register format (where columns are Dates)
   const dateColumns = sampleKeys.filter(k => parseExcelDate(k) !== null);
-
   let parsed = [];
 
   if (dateColumns.length >= 3) {
-    // MATRIX / REGISTER FORMAT (Dates across columns)
+    // Matrix Format (Dates in columns)
     rows.forEach((r, idx) => {
       const keys = Object.keys(r);
       const getVal = (candidates) => {
@@ -226,17 +210,20 @@ async function processExcelRows(rows) {
         const normStatus = normalizeStatus(shiftCode, cellVal, ['A', 'B', 'C', 'D', 'G', 'P'].includes(cellVal));
 
         parsed.push({
-          empCode, empName, dept, date: dateStr,
+          empCode: empCode,
+          empName: empName,
+          dept: dept,
+          date: dateStr,
           shift: shiftCode,
           status: normStatus,
-          workMins: normStatus === 'P' || normStatus === 'AR' ? 540 : 0,
+          workMins: (normStatus === 'P' || normStatus === 'AR') ? 540 : 0,
           lateMins: 0,
           earlyMins: 0
         });
       });
     });
   } else {
-    // STANDARD ROW-WISE FORMAT (Each row is 1 day of 1 employee)
+    // Row-wise Format
     parsed = rows.map((r, idx) => {
       const keys = Object.keys(r);
       const getVal = (candidates) => {
@@ -267,3 +254,21 @@ async function processExcelRows(rows) {
       }
 
       const hasWorkOrIn = Boolean(inTime || workMins > 0);
+      const normStatus = normalizeStatus(shiftCode, rawStatus, hasWorkOrIn);
+      const punct = calculatePunctuality(shiftCode, inTime, outTime, excelLate, excelEarly);
+
+      return {
+        empCode: empCode,
+        empName: empName,
+        dept: dept,
+        date: dateStr,
+        shift: shiftCode,
+        status: normStatus,
+        workMins: workMins,
+        lateMins: punct.lateMins,
+        earlyMins: punct.earlyMins
+      };
+    }).filter(r => r.date);
+  }
+
+  if (!parsed.length) {
