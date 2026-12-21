@@ -161,8 +161,17 @@
     .st-CL, .st-SL, .st-PL, .st-C-OFF { background: #fef3c7; color: #92400e; }
     .st-OFF, .st-H { background: #f1f5f9; color: #475569; }
 
+    .perf-filters { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .perf-kpis { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
+    .perf-kpis .kpi-card { border-top: 3px solid var(--primary); }
+    .top-performer { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .top-performer .winner { font-size:1.25rem; font-weight:700; margin-top:5px; }
+    .top-score { font-size:2rem; font-weight:800; color:var(--success); }
+    .perf-note { color:var(--muted); font-size:.78rem; margin-top:8px; }
     @media (max-width: 600px) {
       .charts-grid { grid-template-columns: 1fr; }
+      .subnav { gap:14px; padding:0 12px; }
+      main { padding-left:12px; padding-right:12px; }
     }
     @media print {
       .actions, .subnav, .filters { display: none !important; }
@@ -189,9 +198,11 @@
 
 <nav class="subnav">
   <button class="active" onclick="switchTab('overview', this)">Team Overview</button>
+  <button onclick="switchTab('performance', this)">Team Performance</button>
 </nav>
 
 <main>
+  <div id="tab-overview">
   <section class="filters">
     <div class="filter-group">
       <label for="filterFrom">From Date</label>
@@ -225,7 +236,6 @@
   </section>
 
   <!-- TEAM OVERVIEW TAB -->
-  <div id="tab-overview">
     <section class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-title">Attendance</div>
@@ -363,6 +373,37 @@
     </section>
   </div>
 
+  <!-- TEAM PERFORMANCE TAB -->
+  <div id="tab-performance" class="hidden">
+    <section class="filters perf-filters">
+      <div class="filter-group"><label for="perfFrom">From Date</label><input type="date" id="perfFrom" /></div>
+      <div class="filter-group"><label for="perfTo">To Date</label><input type="date" id="perfTo" /></div>
+      <div class="filter-group"><label for="perfDept">Sub-department</label><select id="perfDept"><option value="ALL">All Sub-departments</option></select></div>
+      <div class="filter-group"><label for="perfSearch">Employee Search (ID or Name)</label><input type="search" id="perfSearch" placeholder="Enter employee ID or name" autocomplete="off" /></div>
+    </section>
+    <section class="kpi-grid perf-kpis">
+      <div class="kpi-card"><div class="kpi-title">Total Units</div><div class="kpi-val" id="perfUnits">0</div><div class="kpi-sub">Units completed</div></div>
+      <div class="kpi-card"><div class="kpi-title">Total Adjustment</div><div class="kpi-val" id="perfAdjustment">0</div><div class="kpi-sub">Adjustment total</div></div>
+      <div class="kpi-card"><div class="kpi-title">Productivity (%)</div><div class="kpi-val" id="perfProductivity">0.0%</div><div class="kpi-sub">Average employee productivity</div></div>
+      <div class="kpi-card"><div class="kpi-title">Efficiency (%)</div><div class="kpi-val" id="perfEfficiency">0.0%</div><div class="kpi-sub">Average employee efficiency</div></div>
+      <div class="kpi-card"><div class="kpi-title">Present Day</div><div class="kpi-val" id="perfPresent">0</div><div class="kpi-sub">Total present days</div></div>
+      <div class="kpi-card"><div class="kpi-title">Planned Leaves</div><div class="kpi-val" id="perfLeaves">0</div><div class="kpi-sub">Planned leave days</div></div>
+      <div class="kpi-card"><div class="kpi-title">LWP</div><div class="kpi-val" id="perfLwp">0</div><div class="kpi-sub">Loss of pay days</div></div>
+    </section>
+    <section class="card top-performer">
+      <div><h3>Top Performer</h3><div class="card-sub">Highest Perf Score (%) in the selected filters</div><div class="winner" id="perfTopName">Upload performance Excel to begin</div><div class="perf-note" id="perfTopMeta">Employee and sub-department will appear here</div></div>
+      <div class="top-score" id="perfTopScore">—</div>
+    </section>
+    <section class="charts-grid">
+      <div class="card"><h3>Sub-department Productivity</h3><div class="card-sub">Average productivity by sub-department</div><div class="chart-box"><canvas id="perfDeptChart"></canvas></div></div>
+      <div class="card"><h3>Top 10 Performers</h3><div class="card-sub">Performance score (%)</div><div class="chart-box"><canvas id="perfTopChart"></canvas></div></div>
+    </section>
+    <section class="card">
+      <h3>Performance Table</h3><div class="card-sub" id="perfTableSub">Employee-wise performance details</div>
+      <div class="table-wrap"><table><thead><tr><th>Emp Code</th><th>Employee Name</th><th>Sub-department</th><th>Total Units</th><th>Total Adjustment</th><th>Productivity</th><th>Efficiency</th><th>Present Day</th><th>Planned Leaves</th><th>LWP</th><th>Perf Score</th><th>Remarks</th></tr></thead><tbody id="perfTableBody"><tr><td colspan="12">Upload performance Excel to view records</td></tr></tbody></table></div>
+    </section>
+    <div class="perf-note">Note: The supplied performance workbook contains monthly employee summaries, not daily performance dates. Date filters select the report month; they do not split monthly totals into individual days.</div>
+  </div>
 
 </main>
 
