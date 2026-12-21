@@ -189,7 +189,6 @@
 
 <nav class="subnav">
   <button class="active" onclick="switchTab('overview', this)">Team Overview</button>
-  <button onclick="switchTab('register', this)">Attendance Register</button>
 </nav>
 
 <main>
@@ -220,10 +219,8 @@
       </select>
     </div>
     <div class="filter-group">
-      <label for="filterEmp">Employee</label>
-      <select id="filterEmp">
-        <option value="ALL">All Employees</option>
-      </select>
+      <label for="filterEmp">Search Employee (ID or Name)</label>
+      <input type="search" id="filterEmp" placeholder="Enter employee ID or name" autocomplete="off" />
     </div>
   </section>
 
@@ -269,6 +266,16 @@
         <div class="kpi-title">Avg hours worked</div>
         <div class="kpi-val" id="kpiAvgHours">0:00</div>
         <div class="kpi-sub">Per present day (hh:mm)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">OFF Days Count</div>
+        <div class="kpi-val" id="kpiOffDays">0</div>
+        <div class="kpi-sub">Total weekly off days</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">LWP Count</div>
+        <div class="kpi-val" id="kpiLwpDays">0</div>
+        <div class="kpi-sub">Total absent / LWP days</div>
       </div>
     </section>
 
@@ -319,6 +326,17 @@
       </div>
     </section>
 
+    <section class="card" id="attendanceRegisterSection">
+      <h3>Attendance Register</h3>
+      <div class="card-sub">Shifts: A, B, C, D, G | OFF = Weekoff (O/O) | Leaves: CL, SL, PL, C-OFF | LWP = Absent</div>
+      <div class="table-wrap">
+        <table id="registerTable">
+          <thead id="registerHead"></thead>
+          <tbody id="registerBody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="card">
       <h3>Team Scorecard</h3>
       <div class="card-sub">Employee-level summary</div>
@@ -345,19 +363,7 @@
     </section>
   </div>
 
-  <!-- ATTENDANCE REGISTER TAB -->
-  <div id="tab-register" class="hidden">
-    <section class="card">
-      <h3>Attendance Register</h3>
-      <div class="card-sub">Shifts: A, B, C, D, G | OFF = Weekoff (O/O) | Leaves: CL, SL, PL, C-OFF | LWP = Absent</div>
-      <div class="table-wrap">
-        <table id="registerTable">
-          <thead id="registerHead"></thead>
-          <tbody id="registerBody"></tbody>
-        </table>
-      </div>
-    </section>
-  </div>
+
 </main>
 
 <!-- External Libraries (CDN) -->
