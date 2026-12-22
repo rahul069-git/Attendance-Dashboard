@@ -35,8 +35,154 @@ function parsePerformance(matrix,filename){let hi=matrix.findIndex(r=>String(r[1
 function filteredPerformance(){let from=$('perfFrom').value,to=$('perfTo').value,dept=$('perfDept').value,q=$('perfSearch').value.trim().toLowerCase();return performanceRecords.filter(r=>{let start=r.reportMonth?r.reportMonth+'-01':'',end=start?new Date(Number(r.reportMonth.slice(0,4)),Number(r.reportMonth.slice(5,7)),0).toISOString().slice(0,10):'';return (!start||(!from||end>=from)&&(!to||start<=to))&&(dept==='ALL'||r.dept===dept)&&(!q||r.empCode.toLowerCase().includes(q)||r.empName.toLowerCase().includes(q))})}
 function loadPerformance(arr,persist=true,month=''){let incoming=arr.map(r=>({...r,reportMonth:r.reportMonth||month||performanceReportMonth||''}));let merged=new Map(performanceRecords.map(r=>[(r.reportMonth||'')+'|'+r.empCode,r]));incoming.forEach(r=>merged.set((r.reportMonth||'')+'|'+r.empCode,r));performanceRecords=[...merged.values()];performanceReportMonth=month||performanceReportMonth;let months=performanceRecords.map(r=>r.reportMonth).filter(Boolean).sort();if(months.length){$('perfFrom').value=months[0]+'-01';$('perfTo').value=new Date(Number(months.at(-1).slice(0,4)),Number(months.at(-1).slice(5,7)),0).toISOString().slice(0,10)}let depts=[...new Set(performanceRecords.map(r=>r.dept))].sort();$('perfDept').innerHTML='<option value="ALL">All Sub-departments</option>'+depts.map(d=>'<option value="'+esc(d)+'">'+esc(d)+'</option>').join('');$('perfSearch').value='';if(persist){try{localStorage.setItem(PERF_KEY,JSON.stringify({month:performanceReportMonth,records:performanceRecords}))}catch(e){console.warn('Performance data too large for local storage')}}renderPerformance()}
 function renderPerformance(){let rs=filteredPerformance(),sum=k=>rs.reduce((a,r)=>a+(Number(r[k])||0),0),avg=k=>{let vals=rs.map(r=>r[k]).filter(v=>v!=null&&Number.isFinite(Number(v)));return vals.length?vals.reduce((a,b)=>a+Number(b),0)/vals.length:0};const set=(id,v)=>$(id).textContent=v;set('perfUnits',Math.round(sum('units')).toLocaleString('en-IN'));set('perfAdjustment',Math.round(sum('adjustment')).toLocaleString('en-IN'));set('perfProductivity',avg('productivity').toFixed(1)+'%');set('perfEfficiency',avg('efficiency').toFixed(1)+'%');set('perfPresent',sum('present').toFixed(1));set('perfLeaves',sum('leaves').toFixed(1));set('perfLwp',sum('lwp').toFixed(1));let ranked=[...rs].sort((a,b)=>b.score-a.score);let top=ranked[0];set('perfTopName',top?top.empName:'No matching employee');set('perfTopMeta',top?top.empCode+' • '+top.dept:'Adjust filters or upload performance data');set('perfTopScore',top?top.score.toFixed(1)+'%':'—');set('perfTableSub',rs.length+' employees'+(performanceReportMonth?' • Report month: '+performanceReportMonth:''));$('perfTableBody').innerHTML=ranked.map(r=>'<tr><td>'+esc(r.empCode)+'</td><td>'+esc(r.empName)+'</td><td>'+esc(r.dept)+'</td><td>'+r.units.toLocaleString('en-IN')+'</td><td>'+r.adjustment.toLocaleString('en-IN')+'</td><td>'+(r.productivity==null?'—':r.productivity.toFixed(1)+'%')+'</td><td>'+(r.efficiency==null?'—':r.efficiency.toFixed(1)+'%')+'</td><td>'+r.present.toFixed(1)+'</td><td>'+r.leaves.toFixed(1)+'</td><td>'+r.lwp.toFixed(1)+'</td><td><strong>'+r.score.toFixed(1)+'%</strong></td><td>'+esc(r.remarks)+'</td></tr>').join('')||'<tr><td colspan="12">No performance records match these filters</td></tr>';let groups={};rs.forEach(r=>{if(r.productivity!=null)(groups[r.dept]??=[]).push(r.productivity)});let labels=Object.keys(groups).sort(),values=labels.map(k=>groups[k].reduce((a,b)=>a+b,0)/groups[k].length);chart('perfDeptChart','bar',labels,[{label:'Productivity (%)',data:values,backgroundColor:'#2563eb'}],{scales:{y:{beginAtZero:true,max:100}}});let top10=ranked.slice(0,10).reverse();chart('perfTopChart','bar',top10.map(r=>r.empName),[{label:'Performance score (%)',data:top10.map(r=>r.score),backgroundColor:'#16a34a'}],{indexAxis:'y',scales:{x:{beginAtZero:true,max:100}}})}
-function switchTab(tab,btn){document.querySelectorAll('.subnav button').forEach(b=>b.classList.remove('active'));btn?.classList.add('active');$('tab-overview').classList.toggle('hidden',tab!=='overview');$('tab-performance').classList.toggle('hidden',tab!=='performance');if(tab==='performance')renderPerformance()}
+const HOURLY_MASTER={"Wax S/F":{"step":"Wax S/F","dept":"Emax"},"[R] Wax S/F":{"step":"Wax S/F","dept":"Emax"},"Washing":{"step":"Washing","dept":"Washing"},"Washing & ETCH":{"step":"Washing","dept":"Washing"},"[R] Washing":{"step":"Washing","dept":"Washing"},"[A] Washing":{"step":"Washing","dept":"Washing"},"[R] Washing & ETCH":{"step":"Washing","dept":"Washing"},"[A] Washing & ETCH":{"step":"Washing","dept":"Washing"},"Thermopressing":{"step":"Thermopressing","dept":"Removable"},"[R] Thermopressing":{"step":"Thermopressing","dept":"Removable"},"[A] Thermopressing":{"step":"Thermopressing","dept":"Removable"},"Stain & Glaze":{"step":"Stain & Glaze","dept":"Stain & Glaze"},"[R] Stain & Glaze":{"step":"Stain & Glaze","dept":"Stain & Glaze"},"[A] Stain & Glaze":{"step":"Stain & Glaze","dept":"Stain & Glaze"},"SG In-process QC":{"step":"SG In-process QC","dept":"SG In-process QC"},"[R] SG In-process QC":{"step":"SG In-process QC","dept":"SG In-process QC"},"SF In-process QC":{"step":"SF In-process QC","dept":"SF In-process QC"},"[R] SF In-process QC":{"step":"SF In-process QC","dept":"SF In-process QC"},"[A] SF In-process QC":{"step":"SF In-process QC","dept":"SF In-process QC"},"Seat & Finish":{"step":"Seat & Finish","dept":"Seat & Finish"},"[A] Seat & Finish":{"step":"Seat & Finish","dept":"Seat & Finish"},"Seat & Finish For Reduction Coping":{"step":"Seat & Finish","dept":"Seat & Finish"},"[R] Seat & Finish":{"step":"Seat & Finish","dept":"Seat & Finish"},"[A] Seat & Finish For Reduction Coping":{"step":"Seat & Finish","dept":"Seat & Finish"},"[R] Seat & Finish For Reduction Coping":{"step":"Seat & Finish","dept":"Seat & Finish"},"Sand Blasting 2":{"step":"Sand Blasting 2","dept":"Sand Blasting 2"},"[R] Sand Blasting 2":{"step":"Sand Blasting 2","dept":"Sand Blasting 2"},"[A] Sand Blasting 2":{"step":"Sand Blasting 2","dept":"Sand Blasting 2"},"Sand Blasting 1":{"step":"Sand Blasting 1","dept":"Sand Blasting 1"},"Sand Blasting 1a":{"step":"Sand Blasting 1","dept":"Sand Blasting 1"},"[R] Sand Blasting 1":{"step":"Sand Blasting 1","dept":"Sand Blasting 1"},"[A] Sand Blasting 1":{"step":"Sand Blasting 1","dept":"Sand Blasting 1"},"[R] Sand Blasting 1a":{"step":"Sand Blasting 1","dept":"Sand Blasting 1"},"Polish and Touch up":{"step":"Polish and Touch up","dept":"Polish and Touch up"},"[A] Polish and Touch up":{"step":"Polish and Touch up","dept":"Polish and Touch up"},"[R] Polish and Touch up":{"step":"Polish and Touch up","dept":"Polish and Touch up"},"Model Match":{"step":"Model Match","dept":"Model Match"},"[R] Model Match":{"step":"Model Match","dept":"Model Match"},"Finishing & Polishing":{"step":"Finishing & Polishing","dept":"Removable"},"[R] Finishing & Polishing":{"step":"Finishing & Polishing","dept":"Removable"},"[A] Finishing & Polishing":{"step":"Finishing & Polishing","dept":"Removable"},"Final QC":{"step":"Final QC","dept":"Final QC"},"[R] Final QC":{"step":"Final QC","dept":"Final QC"},"Divest":{"step":"Divest","dept":"Emax"},"[R] Divest":{"step":"Divest","dept":"Emax"},"Crown & Model Match":{"step":"Crown & Model Match","dept":"C&MM"},"[R] Crown & Model Match":{"step":"Crown & Model Match","dept":"C&MM"},"[A] Crown & Model Match":{"step":"Crown & Model Match","dept":"C&MM"},"Post Sinter QC":{"step":"Crown & Model Match","dept":"C&MM"},"Contouring":{"step":"Contouring","dept":"Layering"},"Contour":{"step":"Contouring","dept":"Layering"},"[R] Contouring":{"step":"Contouring","dept":"Layering"},"[R] Contour":{"step":"Contouring","dept":"Layering"},"Case Design":{"step":"Case Design","dept":"Design"},"[A] Case Design":{"step":"Case Design","dept":"Design"},"[R] Case Design":{"step":"Case Design","dept":"Design"},"Case Design 2":{"step":"Case Design","dept":"Design"},"Build for Cutback":{"step":"Build for Cutback","dept":"Layering"},"[R] Build for Cutback":{"step":"Build for Cutback","dept":"Layering"}};
+
+let hourlyRecords=[];
+function hourlyDateValue(v){
+  if(v instanceof Date && !isNaN(v)) return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+  let s=String(v??'').trim(); if(!s)return '';
+  let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
+  if(m){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let day,mon;if(a>12){day=a;mon=b}else{mon=a;day=b}return y+'-'+String(mon).padStart(2,'0')+'-'+String(day).padStart(2,'0')}
+  let d=new Date(s); if(!isNaN(d))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return '';
+}
+function hourlyNumber(v){if(v==null||v==='')return 0;let n=Number(String(v).replace(/[, ]/g,''));return Number.isFinite(n)?n:0}
+function parseHourlyMatrix(matrix){
+  let headerIndex=matrix.findIndex(r=>r.some(v=>String(v).trim().toLowerCase()==='procedure')&&r.some(v=>String(v).trim().toLowerCase().includes('booked off')));
+  if(headerIndex<0) return [];
+  const heads=matrix[headerIndex].map(v=>String(v??'').trim().toLowerCase());
+  const ix=(...names)=>heads.findIndex(v=>names.includes(v));
+  const c={procedure:ix('procedure'),booked:ix('booked off'),employee:ix('tech id - name','tech id-name'),units:ix('units'),remake:ix('remake units'),empId:ix('initials - userid','initials - user id')};
+  if([c.procedure,c.booked,c.employee,c.units,c.remake].some(v=>v<0))return [];
+  const out=[];
+  for(const row of matrix.slice(headerIndex+1)){
+    const dateTime=String(row[c.booked]??'').trim(); if(!dateTime)continue;
+    const date=hourlyDateValue(dateTime);if(!date)continue;
+    let timeMatch=dateTime.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::\d{2})?/),hour=timeMatch?+timeMatch[1]:NaN;
+    if(!Number.isInteger(hour)||hour<0||hour>23){let dt=new Date(dateTime);hour=isNaN(dt)?NaN:dt.getHours()}
+    if(!Number.isInteger(hour)||hour<0||hour>23)continue;
+    const procedure=String(row[c.procedure]??'').trim(),map=HOURLY_MASTER[procedure]||{step:'Not Mapped',dept:'Not Mapped'};
+    const emp=String(row[c.employee]??'').trim();if(!emp)continue;
+    const units=hourlyNumber(row[c.units]),remake=hourlyNumber(row[c.remake]);
+    out.push({date,hour,employee:emp,empId:c.empId>=0?String(row[c.empId]??'').trim():'',procedure,step:map.step,dept:map.dept,output:units+remake,units,remake});
+  }
+  return out;
+}
+function filteredHourly(){const date=$('hourlyDate').value,dept=$('hourlyDept').value,step=$('hourlyStep').value,q=$('hourlySearch').value.trim().toLowerCase();return hourlyRecords.filter(r=>(!date||r.date===date)&&(dept==='ALL'||r.dept===dept)&&(step==='ALL'||r.step===step)&&(!q||r.employee.toLowerCase().includes(q)||r.empId.toLowerCase().includes(q)))}
+function loadHourly(arr){hourlyRecords=arr;const dates=[...new Set(arr.map(r=>r.date))].sort();$('hourlyDate').value=dates.at(-1)||'';const depts=[...new Set(arr.map(r=>r.dept))].sort(),steps=[...new Set(arr.map(r=>r.step))].sort();$('hourlyDept').innerHTML='<option value="ALL">All Sub Departments</option>'+depts.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');$('hourlyStep').innerHTML='<option value="ALL">All Procedure Steps</option>'+steps.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');$('hourlySearch').value='';$('hourlyUploadStatus').textContent=arr.length.toLocaleString('en-IN')+' procedure rows loaded • '+dates[0]+' to '+dates.at(-1);try{localStorage.setItem('hourly_output_data_v1',JSON.stringify(hourlyRecords))}catch(e){$('hourlyUploadStatus').textContent+=' • Browser storage full; please keep source file'}renderHourly()}
+function renderHourly(){if(!$('hourlyDate'))return;const rs=filteredHourly(),sum=rs.reduce((a,r)=>a+r.output,0),employees=new Set(rs.map(r=>r.employee));$('hourlyTotal').textContent=sum.toLocaleString('en-IN',{maximumFractionDigits:2});$('hourlyEmployees').textContent=employees.size.toLocaleString('en-IN');$('hourlyUnmapped').textContent=new Set(rs.filter(r=>r.step==='Not Mapped').map(r=>r.procedure)).size.toLocaleString('en-IN');
+  const depts=[...new Set(rs.map(r=>r.dept))].sort(),hours=Array.from({length:24},(_,i)=>i),datasets=depts.map((d,i)=>({label:d,data:hours.map(h=>rs.filter(r=>r.dept===d&&r.hour===h).reduce((a,r)=>a+r.output,0)),borderWidth:2,tension:.25}));
+  chart('hourlyDeptChart','line',hours.map(h=>String(h).padStart(2,'0')+':00'),datasets,{scales:{y:{beginAtZero:true,title:{display:true,text:'Output (Units + Remake Units)'}},x:{title:{display:true,text:'Hour'}}}});
+  $('hourlyTableHead').innerHTML='<tr><th>Employee</th><th>Sub Department</th>'+hours.map(h=>'<th>'+String(h).padStart(2,'0')+':00</th>').join('')+'<th>Total</th></tr>';
+  const groups=new Map();rs.forEach(r=>{const k=r.employee+'|'+r.dept;if(!groups.has(k))groups.set(k,{employee:r.employee,dept:r.dept,hours:Array(24).fill(0),total:0});const g=groups.get(k);g.hours[r.hour]+=r.output;g.total+=r.output});
+  const rows=[...groups.values()].sort((a,b)=>b.total-a.total);$('hourlyTableBody').innerHTML=rows.map(g=>'<tr><td>'+esc(g.employee)+'</td><td>'+esc(g.dept)+'</td>'+g.hours.map(v=>'<td>'+(v?Number(v.toFixed(2)).toLocaleString('en-IN'):'–')+'</td>').join('')+'<td><strong>'+Number(g.total.toFixed(2)).toLocaleString('en-IN')+'</strong></td></tr>').join('')||'<tr><td colspan="27">No hourly output matches the selected filters.</td></tr>';
+  $('hourlyTableSub').textContent=rows.length+' employees • '+$('hourlyDate').value+' • Output = Units + Remake Units';
+}
+function setupHourly(){const input=$('hourlyExcelInput');if(input)input.addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(typeof XLSX==='undefined')throw Error('Excel reader library unavailable.');const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});let rows=[];for(const sn of wb.SheetNames){const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false});rows=parseHourlyMatrix(matrix);if(rows.length)break;}if(!rows.length)throw Error('Procedure, Booked Off, Tech ID - Name, Units aur Remake Units columns nahi mile.');loadHourly(rows);alert('Hourly Output data successfully loaded: '+rows.length+' rows.');}catch(err){$('hourlyUploadStatus').textContent='Import error: '+err.message;alert(err.message)}e.target.value=''});
+  ['hourlyDate','hourlyDept','hourlyStep'].forEach(id=>$(id)?.addEventListener('change',renderHourly));$('hourlySearch')?.addEventListener('input',renderHourly);
+  try{const saved=JSON.parse(localStorage.getItem('hourly_output_data_v1')||'[]');if(saved.length){hourlyRecords=saved;const dates=[...new Set(saved.map(r=>r.date))].sort();$('hourlyDate').value=dates.at(-1)||'';const depts=[...new Set(saved.map(r=>r.dept))].sort(),steps=[...new Set(saved.map(r=>r.step))].sort();$('hourlyDept').innerHTML='<option value="ALL">All Sub Departments</option>'+depts.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');$('hourlyStep').innerHTML='<option value="ALL">All Procedure Steps</option>'+steps.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');$('hourlyUploadStatus').textContent=saved.length.toLocaleString('en-IN')+' saved procedure rows restored';renderHourly()}}catch(e){}
+}
+
+function switchTab(tab,btn){document.querySelectorAll('.subnav button').forEach(b=>b.classList.remove('active'));btn?.classList.add('active');$('tab-overview').classList.toggle('hidden',tab!=='overview');$('tab-performance').classList.toggle('hidden',tab!=='performance');$('tab-hourly').classList.toggle('hidden',tab!=='hourly');if(tab==='performance')renderPerformance();if(tab==='hourly')renderHourly()}
 function exportDataJson(){if(!records.length)return alert('Upload Excel first');let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(records)],{type:'application/json'}));a.href=u;a.download='data.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function resetDashboard(){records=[];localStorage.removeItem(KEY);['filterFrom','filterTo'].forEach(id=>$(id).value='');$('filterShift').value='ALL';$('filterDept').innerHTML='<option value="ALL">All Departments</option>';$('filterEmp').value='';$('reportRangeText').textContent='Ready — Upload Excel or load data.json';renderDashboard()}
-async function initDashboard(){$('excelInput').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{if(typeof XLSX==='undefined')throw Error('Excel reader library unavailable. Check internet.');let wb=XLSX.read(await f.arrayBuffer(),{type:'array',raw:false}),all=[],perf=[];for(let sn of wb.SheetNames){let m=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false});all.push(...parseMatrix(m,f.name),...parseDaily(m));perf.push(...parsePerformance(m,f.name))}if(perf.length){loadPerformance(perf,true,performanceReportMonth);$('reportRangeText').textContent='Performance report loaded: '+perf.length+' employees';alert('Team Performance data successfully imported: '+perf.length+' employees. Open the Team Performance tab.')}else if(all.length){loadRecords(all);alert('Attendance data successfully imported: '+all.length+' daily records.')}else throw Error('No compatible attendance or performance data found.');}catch(err){$('reportRangeText').textContent='Import error: '+err.message;alert(err.message)}e.target.value=''});['filterFrom','filterTo','filterShift','filterDept'].forEach(id=>$(id).addEventListener('change',renderDashboard));$('filterEmp').addEventListener('input',renderDashboard);['perfFrom','perfTo','perfDept'].forEach(id=>$(id).addEventListener('change',renderPerformance));$('perfSearch').addEventListener('input',renderPerformance);try{let res=await fetch('./data.json?v='+Date.now());if(res.ok){let data=await res.json();if(Array.isArray(data)&&data.length)loadRecords(data,false)}}catch(e){}try{let a=JSON.parse(localStorage.getItem(KEY)||'[]');if(!records.length&&a.length)loadRecords(a,false)}catch(e){}try{let p=JSON.parse(localStorage.getItem(PERF_KEY)||'null');if(p&&Array.isArray(p.records)&&p.records.length)loadPerformance(p.records,false,p.month||'')}catch(e){}renderDashboard()}
+async function initDashboard(){setupHourly();$('excelInput').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{if(typeof XLSX==='undefined')throw Error('Excel reader library unavailable. Check internet.');let wb=XLSX.read(await f.arrayBuffer(),{type:'array',raw:false}),all=[],perf=[];for(let sn of wb.SheetNames){let m=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false});all.push(...parseMatrix(m,f.name),...parseDaily(m));perf.push(...parsePerformance(m,f.name))}if(perf.length){loadPerformance(perf,true,performanceReportMonth);$('reportRangeText').textContent='Performance report loaded: '+perf.length+' employees';alert('Team Performance data successfully imported: '+perf.length+' employees. Open the Team Performance tab.')}else if(all.length){loadRecords(all);alert('Attendance data successfully imported: '+all.length+' daily records.')}else throw Error('No compatible attendance or performance data found.');}catch(err){$('reportRangeText').textContent='Import error: '+err.message;alert(err.message)}e.target.value=''});['filterFrom','filterTo','filterShift','filterDept'].forEach(id=>$(id).addEventListener('change',renderDashboard));$('filterEmp').addEventListener('input',renderDashboard);['perfFrom','perfTo','perfDept'].forEach(id=>$(id).addEventListener('change',renderPerformance));$('perfSearch').addEventListener('input',renderPerformance);try{let res=await fetch('./data.json?v='+Date.now());if(res.ok){let data=await res.json();if(Array.isArray(data)&&data.length)loadRecords(data,false)}}catch(e){}try{let a=JSON.parse(localStorage.getItem(KEY)||'[]');if(!records.length&&a.length)loadRecords(a,false)}catch(e){}try{let p=JSON.parse(localStorage.getItem(PERF_KEY)||'null');if(p&&Array.isArray(p.records)&&p.records.length)loadPerformance(p.records,false,p.month||'')}catch(e){}renderDashboard()}
+
+
+
+// ---------------- SUPABASE CLOUD LOGIN + PER-TAB FILE PERSISTENCE ----------------
+// The URL below is the project root (without /rest/v1/). Publishable keys are safe
+// for browser use when Row Level Security and Storage policies are enabled.
+const SUPABASE_URL = 'https://lwggwlwkhoyqvgullkjq.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_00t0tenjKd9V4yS-HtgW9g_CK1LoCai';
+const STORAGE_BUCKET = 'Github Dashboard files';
+let supabaseClient = null;
+let cloudUser = null;
+
+function setLoginMessage(message){ const el=$('loginError'); if(el) el.textContent=message||''; }
+function showAuthenticatedUI(user){
+  cloudUser=user||null;
+  $('authGate')?.classList.toggle('hidden',!!user);
+  $('userBar')?.classList.toggle('hidden',!user);
+  if($('userEmail')) $('userEmail').textContent=user?.email||'';
+}
+function safeObjectName(name){ return String(name||'report.xlsx').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'report.xlsx'; }
+async function cloudSaveFile(tabKey,file){
+  if(!supabaseClient||!cloudUser) throw new Error('Please login again before uploading.');
+  const path=tabKey+'/'+Date.now()+'_'+safeObjectName(file.name);
+  const uploaded=await supabaseClient.storage.from(STORAGE_BUCKET).upload(path,file,{ upsert:false, contentType:file.type||'application/octet-stream' });
+  if(uploaded.error) throw uploaded.error;
+  const meta={tab_key:tabKey,bucket_id:STORAGE_BUCKET,object_path:path,original_filename:file.name,uploaded_by:cloudUser.id,uploaded_at:new Date().toISOString()};
+  const saved=await supabaseClient.from('dashboard_uploads').upsert(meta,{onConflict:'tab_key'});
+  if(saved.error){ await supabaseClient.storage.from(STORAGE_BUCKET).remove([path]); throw saved.error; }
+  return path;
+}
+async function cloudLoadTab(tabKey){
+  const q=await supabaseClient.from('dashboard_uploads').select('bucket_id,object_path,original_filename').eq('tab_key',tabKey).maybeSingle();
+  if(q.error) throw q.error;
+  if(!q.data) return null;
+  const dl=await supabaseClient.storage.from(q.data.bucket_id).download(q.data.object_path);
+  if(dl.error) throw dl.error;
+  return new File([dl.data],q.data.original_filename||'saved-report.xlsx',{type:dl.data.type||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function parseAndLoadMainFile(file,showMessage=false){
+  if(typeof XLSX==='undefined') throw new Error('Excel reader library unavailable. Check internet connection.');
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array',raw:false}); let all=[],perf=[];
+  for(const sn of wb.SheetNames){ const m=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false}); all.push(...parseMatrix(m,file.name),...parseDaily(m)); perf.push(...parsePerformance(m,file.name)); }
+  if(perf.length){ performanceRecords=[]; loadPerformance(perf,false,performanceReportMonth); $('reportRangeText').textContent='Performance report loaded: '+perf.length+' employees'; if(showMessage) alert('Team Performance data successfully imported and saved.'); return 'performance'; }
+  if(all.length){ records=[]; loadRecords(all,false); $('reportRangeText').textContent='Attendance report loaded: '+all.length+' daily records'; if(showMessage) alert('Attendance data successfully imported and saved.'); return 'overview'; }
+  throw new Error('No compatible attendance or performance data found.');
+}
+async function parseAndLoadHourlyFile(file,showMessage=false){
+  if(typeof XLSX==='undefined') throw new Error('Excel reader library unavailable. Check internet connection.');
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true}); let rows=[];
+  for(const sn of wb.SheetNames){ const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false}); rows=parseHourlyMatrix(matrix); if(rows.length) break; }
+  if(!rows.length) throw new Error('Procedure, Booked Off, Tech ID - Name, Units aur Remake Units columns nahi mile.');
+  loadHourly(rows); if(showMessage) alert('Hourly Output data successfully imported and saved.');
+}
+async function restoreCloudReports(){
+  $('reportRangeText').textContent='Loading saved reports from cloud…';
+  try{
+    const overview=await cloudLoadTab('overview'); if(overview){ await parseAndLoadMainFile(overview,false); }
+    const performance=await cloudLoadTab('performance'); if(performance){ await parseAndLoadMainFile(performance,false); }
+    const hourly=await cloudLoadTab('hourly'); if(hourly){ await parseAndLoadHourlyFile(hourly,false); }
+    if(!overview && !performance && !hourly) $('reportRangeText').textContent='Login successful — upload your first Excel report.';
+    else $('reportRangeText').textContent='Saved cloud reports restored successfully.';
+  }catch(err){ console.error(err); $('reportRangeText').textContent='Cloud load error: '+err.message; alert('Cloud se data load nahi ho paya: '+err.message+'\nSupabase table/bucket policies check karein.'); }
+  renderDashboard();
+}
+async function handleCloudLogin(email,password){
+  setLoginMessage('Signing in…');
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+  if(error){setLoginMessage(error.message);return;}
+  showAuthenticatedUI(data.user); setLoginMessage(''); await restoreCloudReports();
+}
+async function initDashboard(){
+  if(!window.supabase?.createClient){ setLoginMessage('Supabase library load nahi hui. Internet/CDN check karein.'); return; }
+  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+  $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginButton').disabled=true;try{await handleCloudLogin($('loginEmail').value.trim(),$('loginPassword').value)}catch(err){setLoginMessage(err.message)}finally{$('loginButton').disabled=false;}});
+  $('logoutButton').addEventListener('click',async()=>{await supabaseClient.auth.signOut();showAuthenticatedUI(null);});
+  $('excelInput').addEventListener('change',async e=>{
+    const file=e.target.files?.[0]; if(!file)return;
+    try{const tab=await parseAndLoadMainFile(file,false);await cloudSaveFile(tab,file);$('reportRangeText').textContent=(tab==='overview'?'Attendance':'Performance')+' report uploaded and saved to cloud.';alert('Report successfully uploaded and saved in Supabase Cloud.');}
+    catch(err){$('reportRangeText').textContent='Upload error: '+err.message;alert('Upload failed: '+err.message);}
+    e.target.value='';
+  });
+  $('hourlyExcelInput').addEventListener('change',async e=>{
+    const file=e.target.files?.[0]; if(!file)return;
+    try{await parseAndLoadHourlyFile(file,false);await cloudSaveFile('hourly',file);$('hourlyUploadStatus').textContent+=' • Saved to cloud';alert('Hourly Output file successfully uploaded and saved in Supabase Cloud.');}
+    catch(err){$('hourlyUploadStatus').textContent='Import/upload error: '+err.message;alert('Hourly upload failed: '+err.message);}
+    e.target.value='';
+  });
+  ['filterFrom','filterTo','filterShift','filterDept'].forEach(id=>$(id).addEventListener('change',renderDashboard));
+  $('filterEmp').addEventListener('input',renderDashboard);
+  ['perfFrom','perfTo','perfDept'].forEach(id=>$(id).addEventListener('change',renderPerformance));
+  $('perfSearch').addEventListener('input',renderPerformance);
+  ['hourlyDate','hourlyDept','hourlyStep'].forEach(id=>$(id)?.addEventListener('change',renderHourly));
+  $('hourlySearch')?.addEventListener('input',renderHourly);
+  const {data:{session}}=await supabaseClient.auth.getSession();
+  if(session?.user){showAuthenticatedUI(session.user);await restoreCloudReports();}
+  else showAuthenticatedUI(null);
+  supabaseClient.auth.onAuthStateChange((event,session)=>{ if(event==='SIGNED_OUT') showAuthenticatedUI(null); });
+}
 document.addEventListener('DOMContentLoaded',initDashboard);

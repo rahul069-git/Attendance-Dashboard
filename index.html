@@ -168,11 +168,27 @@
     .top-performer .winner { font-size:1.25rem; font-weight:700; margin-top:5px; }
     .top-score { font-size:2rem; font-weight:800; color:var(--success); }
     .perf-note { color:var(--muted); font-size:.78rem; margin-top:8px; }
+
+    .hourly-kpis { grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); }
+    .hourly-table th, .hourly-table td { text-align:center; padding:8px 9px; }
+    .hourly-table th:first-child, .hourly-table td:first-child, .hourly-table th:nth-child(2), .hourly-table td:nth-child(2) { text-align:left; }
+    .hourly-upload-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+    .hourly-note { font-size:.78rem; color:var(--muted); margin-top:8px; }
+
     @media (max-width: 600px) {
       .charts-grid { grid-template-columns: 1fr; }
       .subnav { gap:14px; padding:0 12px; }
       main { padding-left:12px; padding-right:12px; }
     }
+    #authGate{position:fixed;inset:0;background:#f1f5f9;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px}
+    #authGate.hidden{display:none!important}
+    .auth-card{width:min(420px,100%);background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:28px;box-shadow:0 12px 35px rgba(15,23,42,.12)}
+    .auth-card h2{font-size:1.35rem;margin-bottom:8px;color:#0f172a}
+    .auth-card p{font-size:.88rem;color:#64748b;margin-bottom:18px}
+    .auth-card label{display:block;font-size:.8rem;color:#475569;margin:12px 0 5px}
+    .auth-card input{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:6px;font-size:.95rem}
+    #loginError{color:#dc2626;font-size:.82rem;min-height:20px;margin-top:10px}
+    #userBar{font-size:.8rem;color:#cbd5e1;display:flex;align-items:center;gap:10px}
     @media print {
       .actions, .subnav, .filters { display: none !important; }
       body { background: #fff; }
@@ -181,6 +197,16 @@
   </style>
 </head>
 <body>
+<div id="authGate">
+  <form class="auth-card" id="loginForm">
+    <h2>HR Dashboard Login</h2>
+    <p>Sign in with your authorized HR account to access saved dashboard reports.</p>
+    <label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="username" required />
+    <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required />
+    <button class="btn btn-primary" id="loginButton" type="submit" style="width:100%;justify-content:center;margin-top:18px">Login</button>
+    <div id="loginError" role="status"></div>
+  </form>
+</div>
 
 <header>
   <div>
@@ -188,6 +214,7 @@
     <div id="reportRangeText">Ready — Upload Excel or load data.json</div>
   </div>
   <div class="actions">
+    <span id="userBar" class="hidden"><span id="userEmail"></span><button class="btn btn-light" id="logoutButton" type="button">Logout</button></span>
     <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" class="hidden" />
     <button class="btn btn-primary" onclick="document.getElementById('excelInput').click()">&#11014; Upload Excel</button>
     <button class="btn btn-success" onclick="exportDataJson()">&#11015; Save for All Browsers (data.json)</button>
@@ -199,6 +226,7 @@
 <nav class="subnav">
   <button class="active" onclick="switchTab('overview', this)">Team Overview</button>
   <button onclick="switchTab('performance', this)">Team Performance</button>
+  <button onclick="switchTab('hourly', this)">Hourly Output</button>
 </nav>
 
 <main>
@@ -405,11 +433,38 @@
     <div class="perf-note">Note: The supplied performance workbook contains monthly employee summaries, not daily performance dates. Date filters select the report month; they do not split monthly totals into individual days.</div>
   </div>
 
+  <!-- HOURLY OUTPUT TAB (separate from existing attendance/performance logic) -->
+  <div id="tab-hourly" class="hidden">
+    <section class="card">
+      <h3>Hourly Output Data</h3>
+      <div class="card-sub">Upload the CUS Procedure Tracker Excel file. Output is calculated as Units + Remake Units.</div>
+      <div class="hourly-upload-row">
+        <input type="file" id="hourlyExcelInput" accept=".xlsx,.xls,.csv" />
+        <span id="hourlyUploadStatus" class="hourly-note">No hourly output file uploaded yet.</span>
+      </div>
+    </section>
+    <section class="filters">
+      <div class="filter-group"><label for="hourlyDate">Date</label><input type="date" id="hourlyDate" /></div>
+      <div class="filter-group"><label for="hourlyDept">Sub Department</label><select id="hourlyDept"><option value="ALL">All Sub Departments</option></select></div>
+      <div class="filter-group"><label for="hourlyStep">Procedure Steps</label><select id="hourlyStep"><option value="ALL">All Procedure Steps</option></select></div>
+      <div class="filter-group"><label for="hourlySearch">Employee Search</label><input type="search" id="hourlySearch" placeholder="Search employee name / ID" autocomplete="off" /></div>
+    </section>
+    <section class="kpi-grid hourly-kpis">
+      <div class="kpi-card"><div class="kpi-title">Total Hourly Output</div><div class="kpi-val" id="hourlyTotal">0</div><div class="kpi-sub">Units + Remake Units</div></div>
+      <div class="kpi-card"><div class="kpi-title">Employees</div><div class="kpi-val" id="hourlyEmployees">0</div><div class="kpi-sub">Employees with output on selected date</div></div>
+      <div class="kpi-card"><div class="kpi-title">Unmapped Procedures</div><div class="kpi-val" id="hourlyUnmapped">0</div><div class="kpi-sub">Procedure names missing in Master Steps</div></div>
+    </section>
+    <section class="card"><h3>Sub-department-wise Hourly Output</h3><div class="card-sub">Hourly total output for selected date and filters</div><div class="chart-box"><canvas id="hourlyDeptChart"></canvas></div></section>
+    <section class="card"><h3>Employee-wise Hourly Output</h3><div class="card-sub" id="hourlyTableSub">Each cell shows Units + Remake Units for that hour</div><div class="table-wrap"><table class="hourly-table"><thead id="hourlyTableHead"></thead><tbody id="hourlyTableBody"><tr><td>Upload the CUS Procedure Tracker file to view hourly output.</td></tr></tbody></table></div></section>
+    <div class="hourly-note">Procedure mapping is taken from the supplied Master Steps.xlsx. Procedures not found in that master are shown as “Not Mapped”; no mapping is guessed.</div>
+  </div>
+
 </main>
 
 <!-- External Libraries (CDN) -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 </body>
 </html>
