@@ -39,12 +39,21 @@ const HOURLY_MASTER={"Wax S/F":{"step":"Wax S/F","dept":"Emax"},"[R] Wax S/F":{"
 
 
 let hourlyRecords=[], hourlyMasterMap={}, hourlyAdjustmentRecords=[];
-function hourlyDateValue(v){
- if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
- let s=String(v??'').trim();if(!s)return '';let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
- if(m){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let day=a>12?a:b>12?b:a,mon=a>12?b:b>12?a:a;return y+'-'+String(mon).padStart(2,'0')+'-'+String(day).padStart(2,'0')}
- let d=new Date(s);return isNaN(d)?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function hourlyDateParts(v){
+ // Read the real Excel date/time value, not its locale-formatted display string.
+ if(v instanceof Date&&!isNaN(v))return {date:v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0'),hour:v.getHours()};
+ if(typeof v==='number'&&window.XLSX?.SSF?.parse_date_code){
+  const z=XLSX.SSF.parse_date_code(v);
+  if(z)return {date:z.y+'-'+String(z.m).padStart(2,'0')+'-'+String(z.d).padStart(2,'0'),hour:z.H||0};
+ }
+ const s=String(v??'').trim();if(!s)return null;
+ let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):\d{2})?/);
+ if(m)return {date:m[1]+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0'),hour:m[4]==null?0:+m[4]};
+ m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})(?:\s+(\d{1,2}):\d{2}(?::\d{2})?\s*(AM|PM)?)?/i);
+ if(m){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let day,mon;if(a>12){day=a;mon=b}else if(b>12){mon=a;day=b}else{mon=a;day=b}let hour=m[4]==null?0:+m[4];if((m[5]||'').toUpperCase()==='PM'&&hour<12)hour+=12;if((m[5]||'').toUpperCase()==='AM'&&hour===12)hour=0;return {date:y+'-'+String(mon).padStart(2,'0')+'-'+String(day).padStart(2,'0'),hour};}
+ const d=new Date(s);return isNaN(d)?null:{date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),hour:d.getHours()};
 }
+function hourlyDateValue(v){return hourlyDateParts(v)?.date||''}
 function hourlyNumber(v){if(v==null||v==='')return 0;let n=Number(String(v).replace(/[, ]/g,''));return Number.isFinite(n)?n:0}
 function normalizeTech(v){return String(v||'').toLowerCase().replace(/^\s*[a-z]*\d+\s*[-–]\s*/,'').replace(/\s+/g,' ').trim()}
 function parseMasterProcedure(matrix){
@@ -73,20 +82,20 @@ function parseHourlyMatrix(matrix){
  let hi=matrix.findIndex(r=>r.some(v=>String(v).trim().toLowerCase()==='procedure')&&r.some(v=>String(v).trim().toLowerCase().includes('booked off')));
  if(hi<0)return [];
  const heads=matrix[hi].map(v=>String(v??'').trim().toLowerCase()),ix=(...n)=>heads.findIndex(v=>n.includes(v));
- const c={procedure:ix('procedure'),booked:ix('booked off'),employee:ix('tech id - name','tech id-name'),units:ix('units','unit'),remake:ix('remake units'),empId:ix('initials - userid','initials - user id'),caseId:ix('case id'),dept:ix('dept','department')};
- if([c.procedure,c.booked,c.employee,c.units,c.remake].some(v=>v<0))return [];
+ const c={procedure:ix('procedure'),booked:ix('booked off'),employee:ix('tech id - name','tech id-name'),units:10,remake:12,empId:ix('initials - userid','initials - user id'),caseId:ix('case id'),dept:ix('dept','department')};
+ // The approved source layout is fixed: Column K = Units, Column M = Remake Units.
+ if([c.procedure,c.booked,c.employee].some(v=>v<0)||String(heads[10]||'').trim()!=='units'||String(heads[12]||'').trim()!=='remake units')return [];
  const out=[];
  for(const row of matrix.slice(hi+1)){
-  const dt=String(row[c.booked]??'').trim(),date=hourlyDateValue(dt);if(!date)continue;
-  let tm=dt.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::(\d{2}))?/),hour=tm?+tm[1]:NaN;
-  if(!Number.isInteger(hour)||hour<0||hour>23){let parsed=new Date(dt);hour=isNaN(parsed)?NaN:parsed.getHours()}
-  if(!Number.isInteger(hour)||hour<0||hour>23)continue;
+  const parts=hourlyDateParts(row[c.booked]);if(!parts)continue;
+  const date=parts.date,hour=parts.hour;
+  if(!date||!Number.isInteger(hour)||hour<0||hour>23)continue;
   // 24-hour plant day: reporting date runs 07:00 through next day 06:59.
   const reportDate=hour<7?(()=>{let d=new Date(date+'T00:00:00');d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})():date;
   const hourSlot=(hour-7+24)%24;
   const employee=String(row[c.employee]??'').trim();if(!employee)continue;
   const procedure=String(row[c.procedure]??'').trim(),step=hourlyMasterMap[procedure]||'Not Mapped';
-  const units=hourlyNumber(row[c.units]),remake=hourlyNumber(row[c.remake]);
+  const units=hourlyNumber(row[10]),remake=hourlyNumber(row[12]); // K + M only; UTA columns are intentionally excluded.
   out.push({date:reportDate,actualDate:date,hour,hourSlot,employee,empId:c.empId>=0?String(row[c.empId]??'').trim():'',procedure,step,dept:c.dept>=0?String(row[c.dept]??'').trim():'Not Mapped',output:units+remake,units,remake,caseId:c.caseId>=0?String(row[c.caseId]??''):''});
  }
  return out;
@@ -211,7 +220,7 @@ async function parseAndLoadMainFile(file,showMessage=false){
 async function parseAndLoadHourlyFile(file,showMessage=false){
  if(typeof XLSX==='undefined')throw new Error('Excel reader library unavailable.');
  const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let rows=[];
- for(const sn of wb.SheetNames){const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false});rows=parseHourlyMatrix(matrix);if(rows.length)break;}
+ for(const sn of wb.SheetNames){const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});rows=parseHourlyMatrix(matrix);if(rows.length)break;}
  if(!rows.length)throw new Error('Procedure Tracker mein Procedure, Booked Off, Tech ID - Name, Units aur Remake Units headers nahi mile.');
  loadHourly(rows,true);if(showMessage)alert('Procedure Tracker added successfully.');
 }
