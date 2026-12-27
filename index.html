@@ -485,18 +485,37 @@
   <!-- ADJUSTMENT SUMMARY TAB: charts and KPIs only, no data table -->
   <div id="tab-adjustments" class="hidden">
     <section class="card">
-      <h3>Adjustment Summary Dashboard</h3>
-      <div class="card-sub">Upload the Adjustment Report from the top Upload Excel menu. New reports are appended to saved cloud records. Blank Column A rows are ignored.</div>
-      <div id="adjustmentUploadStatus" class="hourly-note">No adjustment report uploaded yet.</div>
+      <h3>Employee-wise Adjustments Dashboard</h3>
+      <div class="card-sub">Every employee's adjustment reasons and units are grouped together. Blank Column A rows are ignored; units are taken from Column B.</div>
+    </section>
+    <section class="filters-grid">
+      <div class="filter-group"><label for="adjSearch">Search Employee (Name / ID)</label><input id="adjSearch" type="search" placeholder="Search employee name or ID"></div>
+      <div class="filter-group"><label for="adjReasonFilter">Adjustment Reason</label><select id="adjReasonFilter"><option value="ALL">All Reasons</option></select></div>
+      <div class="filter-group"><label for="adjSort">Sort Employees</label><select id="adjSort"><option value="units">Highest Adjustment Units</option><option value="name">Employee Name A–Z</option><option value="entries">Most Adjustment Entries</option></select></div>
     </section>
     <section class="kpi-grid hourly-kpis">
       <div class="kpi-card"><div class="kpi-title">Total Adjustment Units</div><div class="kpi-val" id="adjTotal">0</div><div class="kpi-sub">Valid units from Column B</div></div>
-      <div class="kpi-card"><div class="kpi-title">Technicians</div><div class="kpi-val" id="adjTechCount">0</div><div class="kpi-sub">Employees with adjustments</div></div>
-      <div class="kpi-card"><div class="kpi-title">Adjustment Reasons</div><div class="kpi-val" id="adjReasonCount">0</div><div class="kpi-sub">Unique adjustment reasons</div></div>
+      <div class="kpi-card"><div class="kpi-title">Employees Affected</div><div class="kpi-val" id="adjTechCount">0</div><div class="kpi-sub">Unique employees</div></div>
+      <div class="kpi-card"><div class="kpi-title">Adjustment Reasons</div><div class="kpi-val" id="adjReasonCount">0</div><div class="kpi-sub">Unique reasons</div></div>
+      <div class="kpi-card"><div class="kpi-title">Adjustment Entries</div><div class="kpi-val" id="adjEntryCount">0</div><div class="kpi-sub">Employee and reason rows</div></div>
+      <div class="kpi-card"><div class="kpi-title">Average Units / Employee</div><div class="kpi-val" id="adjAverage">0</div><div class="kpi-sub">Total units ÷ employees</div></div>
+      <div class="kpi-card"><div class="kpi-title">Top Adjustment Reason</div><div class="kpi-val" id="adjTopReason" style="font-size:1.05rem">—</div><div class="kpi-sub" id="adjTopReasonUnits">Highest units</div></div>
     </section>
     <section class="hourly-chart-grid">
-      <div class="card"><h3>Reason-wise Adjustment Units</h3><div class="chart-box"><canvas id="adjReasonChart"></canvas></div></div>
-      <div class="card"><h3>Adjustment Units by Technician</h3><div class="chart-box"><canvas id="adjTechChart"></canvas></div></div>
+      <div class="card"><h3>Reason-wise Adjustment Units</h3><div class="card-sub">Which reasons contribute the most units</div><div class="chart-box"><canvas id="adjReasonChart"></canvas></div></div>
+      <div class="card"><h3>Top 15 Employees by Adjustment</h3><div class="card-sub">Employees with the highest adjustment units</div><div class="chart-box"><canvas id="adjTechChart"></canvas></div></div>
+    </section>
+    <section class="card">
+      <h3>Employee-wise Adjustment Summary</h3><div class="card-sub" id="adjEmployeeSummarySub">Each employee's total, entry count, and leading reason.</div>
+      <div class="table-wrap"><table><thead><tr><th>Emp ID</th><th>Employee Name</th><th>Total Adjustment Units</th><th>Adjustment Entries</th><th>Unique Reasons</th><th>Top Reason</th><th>Average / Entry</th></tr></thead><tbody id="adjEmployeeSummaryBody"><tr><td colspan="7">Upload Adjustment Report to view records.</td></tr></tbody></table></div>
+    </section>
+    <section class="card">
+      <h3>Employee-wise Complete Adjustment Details</h3><div class="card-sub">Each employee is shown as a separate group with all their reasons and units together.</div>
+      <div id="adjEmployeeDetails" class="employee-adjustment-groups"><div class="hourly-note">Upload Adjustment Report to view employee-wise details.</div></div>
+    </section>
+    <section class="card">
+      <h3>All Employee & Reason-wise Records</h3><div class="card-sub" id="adjAllDetailsSub">Detailed adjustment entries after applying filters.</div>
+      <div class="table-wrap"><table><thead><tr><th>Emp ID</th><th>Employee Name</th><th>Adjustment Reason</th><th>Units</th></tr></thead><tbody id="adjAllDetailsBody"><tr><td colspan="4">Upload Adjustment Report to view data.</td></tr></tbody></table></div>
     </section>
   </div>
 

@@ -40,18 +40,31 @@ const HOURLY_MASTER={"Wax S/F":{"step":"Wax S/F","dept":"Emax"},"[R] Wax S/F":{"
 
 let hourlyRecords=[], hourlyMasterMap={}, hourlyAdjustmentRecords=[];
 function hourlyDateParts(v){
- // Read the real Excel date/time value, not its locale-formatted display string.
- if(v instanceof Date&&!isNaN(v))return {date:v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0'),hour:v.getHours()};
- if(typeof v==='number'&&window.XLSX?.SSF?.parse_date_code){
-  const z=XLSX.SSF.parse_date_code(v);
-  if(z)return {date:z.y+'-'+String(z.m).padStart(2,'0')+'-'+String(z.d).padStart(2,'0'),hour:z.H||0};
+ // Reject Excel's empty/zero-date serials (1899/1900) and any date before 2000.
+ // Valid reporting records in this dashboard are modern production dates.
+ let date='',hour=0;
+ if(v instanceof Date&&!isNaN(v)){
+  date=v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');hour=v.getHours();
+ }else if(typeof v==='number'&&Number.isFinite(v)&&window.XLSX?.SSF?.parse_date_code){
+  if(v<36526)return null; // Excel serial before 2000-01-01
+  const z=XLSX.SSF.parse_date_code(v);if(!z)return null;
+  date=z.y+'-'+String(z.m).padStart(2,'0')+'-'+String(z.d).padStart(2,'0');hour=z.H||0;
+ }else{
+  const s=String(v??'').trim();if(!s)return null;
+  // Do not let JS parse a bare number as a strange 1899-era date.
+  if(/^\d+(?:\.\d+)?$/.test(s))return null;
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?)?/);
+  if(m){date=m[1]+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0');hour=m[4]==null?0:+m[4];}
+  else{
+   m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?)?/i);
+   if(m){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let day,mon;if(a>12){day=a;mon=b}else if(b>12){mon=a;day=b}else{mon=a;day=b}hour=m[4]==null?0:+m[4];if((m[6]||'').toUpperCase()==='PM'&&hour<12)hour+=12;if((m[6]||'').toUpperCase()==='AM'&&hour===12)hour=0;date=y+'-'+String(mon).padStart(2,'0')+'-'+String(day).padStart(2,'0');}
+   else{const d=new Date(s);if(isNaN(d))return null;date=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');hour=d.getHours();}
+  }
  }
- const s=String(v??'').trim();if(!s)return null;
- let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):\d{2})?/);
- if(m)return {date:m[1]+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0'),hour:m[4]==null?0:+m[4]};
- m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})(?:\s+(\d{1,2}):\d{2}(?::\d{2})?\s*(AM|PM)?)?/i);
- if(m){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let day,mon;if(a>12){day=a;mon=b}else if(b>12){mon=a;day=b}else{mon=a;day=b}let hour=m[4]==null?0:+m[4];if((m[5]||'').toUpperCase()==='PM'&&hour<12)hour+=12;if((m[5]||'').toUpperCase()==='AM'&&hour===12)hour=0;return {date:y+'-'+String(mon).padStart(2,'0')+'-'+String(day).padStart(2,'0'),hour};}
- const d=new Date(s);return isNaN(d)?null:{date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),hour:d.getHours()};
+ const [y,mo,da]=date.split('-').map(Number);
+ const check=new Date(y,mo-1,da);
+ if(y<2000||y>2100||!Number.isInteger(hour)||hour<0||hour>23||check.getFullYear()!==y||check.getMonth()!==mo-1||check.getDate()!==da)return null;
+ return {date,hour};
 }
 function hourlyDateValue(v){return hourlyDateParts(v)?.date||''}
 function hourlyNumber(v){if(v==null||v==='')return 0;let n=Number(String(v).replace(/[, ]/g,''));return Number.isFinite(n)?n:0}
@@ -106,14 +119,19 @@ function filteredHourly(){
  return hourlyRecords.filter(r=>(!from||r.date>=from)&&(!to||r.date<=to)&&(dept==='ALL'||r.dept===dept)&&(step==='ALL'||r.step===step)&&(!q||r.employee.toLowerCase().includes(q)||r.empId.toLowerCase().includes(q)));
 }
 function refreshHourlyFilters(){
- const dates=[...new Set(hourlyRecords.map(r=>r.date))].sort();
- if(!$('hourlyFrom').value)$('hourlyFrom').value=dates[0]||'';
- if(!$('hourlyTo').value)$('hourlyTo').value=dates.at(-1)||'';
+ const dates=[...new Set(hourlyRecords.map(r=>r.date).filter(d=>/^20\d{2}-\d{2}-\d{2}$/.test(String(d))))].sort();
+ const minDate=dates[0]||'',maxDate=dates.at(-1)||'';
+ $('hourlyFrom').min=minDate;$('hourlyFrom').max=maxDate;$('hourlyTo').min=minDate;$('hourlyTo').max=maxDate;
+ if(!dates.includes($('hourlyFrom').value))$('hourlyFrom').value=minDate;
+ if(!dates.includes($('hourlyTo').value))$('hourlyTo').value=maxDate;
  const fill=(id,vals,label,selected)=>{const el=$(id),old=el.value;el.innerHTML='<option value="ALL">All '+label+'</option>'+vals.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');el.value=vals.includes(old)?old:'ALL';};
  fill('hourlyDept',[...new Set(hourlyRecords.map(r=>r.dept).filter(Boolean))].sort(),'Departments');
  fill('hourlyStep',[...new Set(hourlyRecords.map(r=>r.step).filter(Boolean))].sort(),'Processes');
 }
 function loadHourly(arr,append=true){
+ // Remove invalid legacy dates (especially Excel 1899/1900 zero-date rows) from incoming and saved data.
+ arr=(Array.isArray(arr)?arr:[]).filter(r=>r&&/^20\d{2}-\d{2}-\d{2}$/.test(String(r.date||''))&&hourlyDateParts(String(r.date)+'T'+String(r.hour??0).padStart(2,'0')+':00'));
+ hourlyRecords=hourlyRecords.filter(r=>r&&/^20\d{2}-\d{2}-\d{2}$/.test(String(r.date||'')));
  // Prevent the same tracker workbook being counted twice when it exists in both
  // the legacy dashboard_uploads pointer and the newer upload-history table.
  // sourceRow distinguishes genuinely repeated-looking rows within one workbook.
