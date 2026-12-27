@@ -78,13 +78,16 @@ function parseHourlyMatrix(matrix){
  const out=[];
  for(const row of matrix.slice(hi+1)){
   const dt=String(row[c.booked]??'').trim(),date=hourlyDateValue(dt);if(!date)continue;
-  let tm=dt.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::\d{2})?/),hour=tm?+tm[1]:NaN;
-  if(!Number.isInteger(hour)||hour<0||hour>23){let d=new Date(dt);hour=isNaN(d)?NaN:d.getHours()}
+  let tm=dt.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::(\d{2}))?/),hour=tm?+tm[1]:NaN;
+  if(!Number.isInteger(hour)||hour<0||hour>23){let parsed=new Date(dt);hour=isNaN(parsed)?NaN:parsed.getHours()}
   if(!Number.isInteger(hour)||hour<0||hour>23)continue;
+  // 24-hour plant day: reporting date runs 07:00 through next day 06:59.
+  const reportDate=hour<7?(()=>{let d=new Date(date+'T00:00:00');d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})():date;
+  const hourSlot=(hour-7+24)%24;
   const employee=String(row[c.employee]??'').trim();if(!employee)continue;
   const procedure=String(row[c.procedure]??'').trim(),step=hourlyMasterMap[procedure]||'Not Mapped';
   const units=hourlyNumber(row[c.units]),remake=hourlyNumber(row[c.remake]);
-  out.push({date,hour,employee,empId:c.empId>=0?String(row[c.empId]??'').trim():'',procedure,step,dept:c.dept>=0?String(row[c.dept]??'').trim():'Not Mapped',output:units+remake,units,remake,caseId:c.caseId>=0?String(row[c.caseId]??''):''});
+  out.push({date:reportDate,actualDate:date,hour,hourSlot,employee,empId:c.empId>=0?String(row[c.empId]??'').trim():'',procedure,step,dept:c.dept>=0?String(row[c.dept]??'').trim():'Not Mapped',output:units+remake,units,remake,caseId:c.caseId>=0?String(row[c.caseId]??''):''});
  }
  return out;
 }
@@ -110,15 +113,15 @@ function loadHourly(arr,append=true){
 function renderHourly(){
  if(!$('hourlyDate')&&!$('hourlyFrom'))return;
  const rs=filteredHourly(),sum=rs.reduce((a,r)=>a+r.output,0),employees=new Set(rs.map(r=>r.employee)),hours=Array.from({length:24},(_,i)=>i);
- const activeHours=new Set(rs.filter(r=>r.output>0).map(r=>r.hour)).size;
+ const activeHours=new Set(rs.filter(r=>r.output>0).map(r=>r.hourSlot??((r.hour-7+24)%24))).size;
  const adj=hourlyAdjustmentRecords,adjTotal=adj.reduce((a,r)=>a+r.units,0);
  $('hourlyTotal').textContent=sum.toLocaleString('en-IN',{maximumFractionDigits:2});
  $('hourlyAverage').textContent=(activeHours?sum/activeHours:0).toLocaleString('en-IN',{maximumFractionDigits:1});
  $('hourlyAdjustment').textContent=adjTotal.toLocaleString('en-IN',{maximumFractionDigits:2});
  $('hourlyAdjustmentPct').textContent=(sum?adjTotal/sum*100:0).toFixed(1)+'%';
  const deptTotals=[...new Set(rs.map(r=>r.dept))].sort();
- const ds=deptTotals.map(d=>({label:d,data:hours.map(h=>rs.filter(r=>r.dept===d&&r.hour===h).reduce((a,r)=>a+r.output,0)),borderWidth:2,tension:.25}));
- chart('hourlyDeptChart','line',hours.map(h=>String(h).padStart(2,'0')+':00'),ds,{scales:{y:{beginAtZero:true,title:{display:true,text:'Units + Remake Units'}},x:{title:{display:true,text:'Hour'}}}});
+ const ds=deptTotals.map(d=>({label:d,data:hours.map(h=>rs.filter(r=>r.dept===d&&(r.hourSlot??((r.hour-7+24)%24))===h).reduce((a,r)=>a+r.output,0)),borderWidth:2,tension:.25}));
+ chart('hourlyDeptChart','line',hours.map(h=>{let clock=(h+7)%24;return String(clock).padStart(2,'0')+':00'}),ds,{scales:{y:{beginAtZero:true,title:{display:true,text:'Units + Remake Units'}},x:{title:{display:true,text:'Hour'}}}});
  const reasonMap=new Map();adj.forEach(r=>reasonMap.set(r.reason,(reasonMap.get(r.reason)||0)+r.units));
  const reasons=[...reasonMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,15);
  chart('hourlyReasonChart','bar',reasons.map(x=>x[0]),[{label:'Adjustment Units',data:reasons.map(x=>x[1])}],{indexAxis:'y',scales:{x:{beginAtZero:true}}});
@@ -126,10 +129,10 @@ function renderHourly(){
  const tech=[...techMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12);
  chart('hourlyAdjustmentChart','bar',tech.map(x=>x[0]),[{label:'Adjustment Units',data:tech.map(x=>x[1])}],{indexAxis:'y',scales:{x:{beginAtZero:true}}});
  $('hourlyTableHead').innerHTML='<tr><th>Emp ID</th><th>Technician</th>'+hours.map(h=>'<th>'+String(h).padStart(2,'0')+':00</th>').join('')+'<th>Total Units</th></tr>';
- const groups=new Map();rs.forEach(r=>{const k=r.empId+'|'+r.employee;if(!groups.has(k))groups.set(k,{empId:r.empId,employee:r.employee,hours:Array(24).fill(0),total:0});const g=groups.get(k);g.hours[r.hour]+=r.output;g.total+=r.output});
+ const groups=new Map();rs.forEach(r=>{const k=r.empId+'|'+r.employee;if(!groups.has(k))groups.set(k,{empId:r.empId,employee:r.employee,hours:Array(24).fill(0),total:0});const g=groups.get(k);g.hours[r.hourSlot??((r.hour-7+24)%24)]+=r.output;g.total+=r.output});
  const rows=[...groups.values()].sort((a,b)=>b.total-a.total);
  $('hourlyTableBody').innerHTML=rows.map(g=>'<tr><td>'+esc(g.empId)+'</td><td>'+esc(g.employee)+'</td>'+g.hours.map(v=>'<td>'+(v?Number(v.toFixed(2)).toLocaleString('en-IN'):'–')+'</td>').join('')+'<td><strong>'+Number(g.total.toFixed(2)).toLocaleString('en-IN')+'</strong></td></tr>').join('')||'<tr><td colspan="27">No hourly output matches the selected filters.</td></tr>';
- $('hourlyTableSub').textContent=rows.length+' technicians • '+($('hourlyFrom').value||'All dates')+' to '+($('hourlyTo').value||'All dates')+' • Each hour = Units + Remake Units';
+ $('hourlyTableSub').textContent=rows.length+' technicians • '+($('hourlyFrom').value||'All dates')+' to '+($('hourlyTo').value||'All dates')+' • Reporting day = 07:00 to next day 06:59 • Hourly output = Units + Remake Units';
 }
 function setupHourly(){
  ['hourlyFrom','hourlyTo','hourlyDept','hourlyStep'].forEach(id=>$(id)?.addEventListener('change',renderHourly));
