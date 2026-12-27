@@ -86,7 +86,8 @@ function parseHourlyMatrix(matrix){
  // The approved source layout is fixed: Column K = Units, Column M = Remake Units.
  if([c.procedure,c.booked,c.employee].some(v=>v<0)||String(heads[10]||'').trim()!=='units'||String(heads[12]||'').trim()!=='remake units')return [];
  const out=[];
- for(const row of matrix.slice(hi+1)){
+ for(let sourceRow=hi+1;sourceRow<matrix.length;sourceRow++){
+  const row=matrix[sourceRow];
   const parts=hourlyDateParts(row[c.booked]);if(!parts)continue;
   const date=parts.date,hour=parts.hour;
   if(!date||!Number.isInteger(hour)||hour<0||hour>23)continue;
@@ -96,7 +97,7 @@ function parseHourlyMatrix(matrix){
   const employee=String(row[c.employee]??'').trim();if(!employee)continue;
   const procedure=String(row[c.procedure]??'').trim(),step=hourlyMasterMap[procedure]||'Not Mapped';
   const units=hourlyNumber(row[10]),remake=hourlyNumber(row[12]); // K + M only; UTA columns are intentionally excluded.
-  out.push({date:reportDate,actualDate:date,hour,hourSlot,employee,empId:c.empId>=0?String(row[c.empId]??'').trim():'',procedure,step,dept:c.dept>=0?String(row[c.dept]??'').trim():'Not Mapped',output:units+remake,units,remake,caseId:c.caseId>=0?String(row[c.caseId]??''):''});
+  out.push({date:reportDate,actualDate:date,hour,hourSlot,employee,empId:c.empId>=0?String(row[c.empId]??'').trim():'',procedure,step,dept:c.dept>=0?String(row[c.dept]??'').trim():'Not Mapped',output:units+remake,units,remake,caseId:c.caseId>=0?String(row[c.caseId]??''):'',sourceRow});
  }
  return out;
 }
@@ -113,7 +114,14 @@ function refreshHourlyFilters(){
  fill('hourlyStep',[...new Set(hourlyRecords.map(r=>r.step).filter(Boolean))].sort(),'Processes');
 }
 function loadHourly(arr,append=true){
- if(append)hourlyRecords.push(...arr);else hourlyRecords=arr;
+ // Prevent the same tracker workbook being counted twice when it exists in both
+ // the legacy dashboard_uploads pointer and the newer upload-history table.
+ // sourceRow distinguishes genuinely repeated-looking rows within one workbook.
+ const rowKey=r=>JSON.stringify([r.sourceRow??'',r.actualDate||r.date,r.hour,r.employee,r.empId,r.procedure,r.caseId,r.units,r.remake]);
+ if(append){
+  const seen=new Set(hourlyRecords.map(rowKey));
+  for(const r of arr){const k=rowKey(r);if(!seen.has(k)){hourlyRecords.push(r);seen.add(k);}}
+ }else hourlyRecords=arr;
  refreshHourlyFilters();
  $('hourlyUploadStatus').textContent=hourlyRecords.length.toLocaleString('en-IN')+' procedure rows loaded • '+(hourlyRecords.map(r=>r.date).sort()[0]||'')+' to '+(hourlyRecords.map(r=>r.date).sort().at(-1)||'')+' • New uploads added to existing data';
  try{localStorage.setItem('hourly_output_data_v2',JSON.stringify(hourlyRecords));}catch(e){$('hourlyUploadStatus').textContent+=' • Browser cache full; cloud copies remain saved'}
