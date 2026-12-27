@@ -111,37 +111,45 @@ function loadHourly(arr,append=true){
  renderHourly();
 }
 function renderHourly(){
- if(!$('hourlyDate')&&!$('hourlyFrom'))return;
- const rs=filteredHourly(),sum=rs.reduce((a,r)=>a+r.output,0),employees=new Set(rs.map(r=>r.employee)),hours=Array.from({length:24},(_,i)=>i);
+ if(!$('hourlyFrom'))return;
+ const rs=filteredHourly(),sum=rs.reduce((a,r)=>a+r.output,0),hours=Array.from({length:24},(_,i)=>i);
  const activeHours=new Set(rs.filter(r=>r.output>0).map(r=>r.hourSlot??((r.hour-7+24)%24))).size;
- const adj=hourlyAdjustmentRecords,adjTotal=adj.reduce((a,r)=>a+r.units,0);
  $('hourlyTotal').textContent=sum.toLocaleString('en-IN',{maximumFractionDigits:2});
  $('hourlyAverage').textContent=(activeHours?sum/activeHours:0).toLocaleString('en-IN',{maximumFractionDigits:1});
- $('hourlyAdjustment').textContent=adjTotal.toLocaleString('en-IN',{maximumFractionDigits:2});
- $('hourlyAdjustmentPct').textContent=(sum?adjTotal/sum*100:0).toFixed(1)+'%';
  const deptTotals=[...new Set(rs.map(r=>r.dept))].sort();
  const ds=deptTotals.map(d=>({label:d,data:hours.map(h=>rs.filter(r=>r.dept===d&&(r.hourSlot??((r.hour-7+24)%24))===h).reduce((a,r)=>a+r.output,0)),borderWidth:2,tension:.25}));
- chart('hourlyDeptChart','line',hours.map(h=>{let clock=(h+7)%24;return String(clock).padStart(2,'0')+':00'}),ds,{scales:{y:{beginAtZero:true,title:{display:true,text:'Units + Remake Units'}},x:{title:{display:true,text:'Hour'}}}});
- const reasonMap=new Map();adj.forEach(r=>reasonMap.set(r.reason,(reasonMap.get(r.reason)||0)+r.units));
- const reasons=[...reasonMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,15);
- chart('hourlyReasonChart','bar',reasons.map(x=>x[0]),[{label:'Adjustment Units',data:reasons.map(x=>x[1])}],{indexAxis:'y',scales:{x:{beginAtZero:true}}});
- const techMap=new Map();adj.forEach(r=>techMap.set(r.employee,(techMap.get(r.employee)||0)+r.units));
- const tech=[...techMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12);
- chart('hourlyAdjustmentChart','bar',tech.map(x=>x[0]),[{label:'Adjustment Units',data:tech.map(x=>x[1])}],{indexAxis:'y',scales:{x:{beginAtZero:true}}});
- $('hourlyTableHead').innerHTML='<tr><th>Emp ID</th><th>Technician</th>'+hours.map(h=>'<th>'+String(h).padStart(2,'0')+':00</th>').join('')+'<th>Total Units</th></tr>';
- const groups=new Map();rs.forEach(r=>{const k=r.empId+'|'+r.employee;if(!groups.has(k))groups.set(k,{empId:r.empId,employee:r.employee,hours:Array(24).fill(0),total:0});const g=groups.get(k);g.hours[r.hourSlot??((r.hour-7+24)%24)]+=r.output;g.total+=r.output});
- const rows=[...groups.values()].sort((a,b)=>b.total-a.total);
+ chart('hourlyDeptChart','line',hours.map(h=>{let clock=(h+7)%24;return String(clock).padStart(2,'0')+':00'}),ds,{scales:{y:{beginAtZero:true,title:{display:true,text:'Units + Remake Units'}},x:{title:{display:true,text:'Reporting hour (07:00 to 06:59)'}}}});
+ $('hourlyTableHead').innerHTML='<tr><th>Emp ID</th><th>Employee Name</th>'+hours.map(h=>'<th>'+String((h+7)%24).padStart(2,'0')+':00</th>').join('')+'<th>Total Units</th></tr>';
+ // Split the source field "Tech ID - Name" into two independent table columns.
+ const splitTech=(r)=>{const raw=String(r.employee??'').trim();const m=raw.match(/^\s*(.*?)\s+-\s+(.+?)\s*$/);const id=String(r.empId??'').trim()||(m?m[1]:'');const name=m?m[2]:raw;return {id,name};};
+ const groups=new Map();rs.forEach(r=>{const t=splitTech(r),k=t.id+'|'+t.name;if(!groups.has(k))groups.set(k,{empId:t.id,employee:t.name,hours:Array(24).fill(0),total:0});const g=groups.get(k);g.hours[r.hourSlot??((r.hour-7+24)%24)]+=r.output;g.total+=r.output});
+ const rows=[...groups.values()].sort((a,b)=>b.total-a.total||a.employee.localeCompare(b.employee));
  $('hourlyTableBody').innerHTML=rows.map(g=>'<tr><td>'+esc(g.empId)+'</td><td>'+esc(g.employee)+'</td>'+g.hours.map(v=>'<td>'+(v?Number(v.toFixed(2)).toLocaleString('en-IN'):'–')+'</td>').join('')+'<td><strong>'+Number(g.total.toFixed(2)).toLocaleString('en-IN')+'</strong></td></tr>').join('')||'<tr><td colspan="27">No hourly output matches the selected filters.</td></tr>';
  $('hourlyTableSub').textContent=rows.length+' technicians • '+($('hourlyFrom').value||'All dates')+' to '+($('hourlyTo').value||'All dates')+' • Reporting day = 07:00 to next day 06:59 • Hourly output = Units + Remake Units';
+}
+function renderAdjustments(){
+ const data=hourlyAdjustmentRecords||[],total=data.reduce((a,r)=>a+(Number(r.units)||0),0);
+ const techs=new Set(data.map(r=>r.employee).filter(Boolean));
+ const reasons=new Map();data.forEach(r=>reasons.set(r.reason,(reasons.get(r.reason)||0)+(Number(r.units)||0)));
+ const byTech=new Map();data.forEach(r=>byTech.set(r.employee,(byTech.get(r.employee)||0)+(Number(r.units)||0)));
+ if($('adjTotal'))$('adjTotal').textContent=total.toLocaleString('en-IN',{maximumFractionDigits:2});
+ if($('adjTechCount'))$('adjTechCount').textContent=techs.size.toLocaleString('en-IN');
+ if($('adjReasonCount'))$('adjReasonCount').textContent=reasons.size.toLocaleString('en-IN');
+ const rr=[...reasons.entries()].sort((a,b)=>b[1]-a[1]).slice(0,18);
+ const tt=[...byTech.entries()].sort((a,b)=>b[1]-a[1]).slice(0,15);
+ chart('adjReasonChart','bar',rr.map(x=>x[0]),[{label:'Adjustment Units',data:rr.map(x=>x[1]),backgroundColor:'#60a5fa'}],{indexAxis:'y',scales:{x:{beginAtZero:true}}});
+ chart('adjTechChart','bar',tt.map(x=>x[0]),[{label:'Adjustment Units',data:tt.map(x=>x[1]),backgroundColor:'#0d9488'}],{indexAxis:'y',scales:{x:{beginAtZero:true}}});
+ if($('adjustmentUploadStatus')&&data.length)$('adjustmentUploadStatus').textContent=data.length.toLocaleString('en-IN')+' adjustment entries loaded • Total valid units: '+total.toLocaleString('en-IN')+' • Blank employee/reason rows ignored.';
 }
 function setupHourly(){
  ['hourlyFrom','hourlyTo','hourlyDept','hourlyStep'].forEach(id=>$(id)?.addEventListener('change',renderHourly));
  $('hourlySearch')?.addEventListener('input',renderHourly);
 }
 
-function switchTab(tab,btn){document.querySelectorAll('.subnav button').forEach(b=>b.classList.remove('active'));btn?.classList.add('active');$('tab-overview').classList.toggle('hidden',tab!=='overview');$('tab-performance').classList.toggle('hidden',tab!=='performance');$('tab-hourly').classList.toggle('hidden',tab!=='hourly');if(tab==='performance')renderPerformance();if(tab==='hourly')renderHourly()}
+function switchTab(tab,btn){document.querySelectorAll('.subnav button').forEach(b=>b.classList.remove('active'));btn?.classList.add('active');$('tab-overview').classList.toggle('hidden',tab!=='overview');$('tab-performance').classList.toggle('hidden',tab!=='performance');$('tab-hourly').classList.toggle('hidden',tab!=='hourly');$('tab-adjustments').classList.toggle('hidden',tab!=='adjustments');if(tab==='performance')renderPerformance();if(tab==='hourly')renderHourly();if(tab==='adjustments')renderAdjustments();}
 function exportDataJson(){if(!records.length)return alert('Upload Excel first');let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(records)],{type:'application/json'}));a.href=u;a.download='data.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function resetDashboard(){records=[];localStorage.removeItem(KEY);['filterFrom','filterTo'].forEach(id=>$(id).value='');$('filterShift').value='ALL';$('filterDept').innerHTML='<option value="ALL">All Departments</option>';$('filterEmp').value='';$('reportRangeText').textContent='Ready — Upload Excel or load data.json';renderDashboard()}
+
 async function initDashboard(){setupHourly();$('excelInput').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{if(typeof XLSX==='undefined')throw Error('Excel reader library unavailable. Check internet.');let wb=XLSX.read(await f.arrayBuffer(),{type:'array',raw:false}),all=[],perf=[];for(let sn of wb.SheetNames){let m=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false});all.push(...parseMatrix(m,f.name),...parseDaily(m));perf.push(...parsePerformance(m,f.name))}if(perf.length){loadPerformance(perf,true,performanceReportMonth);$('reportRangeText').textContent='Performance report loaded: '+perf.length+' employees';alert('Team Performance data successfully imported: '+perf.length+' employees. Open the Team Performance tab.')}else if(all.length){loadRecords(all);alert('Attendance data successfully imported: '+all.length+' daily records.')}else throw Error('No compatible attendance or performance data found.');}catch(err){$('reportRangeText').textContent='Import error: '+err.message;alert(err.message)}e.target.value=''});['filterFrom','filterTo','filterShift','filterDept'].forEach(id=>$(id).addEventListener('change',renderDashboard));$('filterEmp').addEventListener('input',renderDashboard);['perfFrom','perfTo','perfDept'].forEach(id=>$(id).addEventListener('change',renderPerformance));$('perfSearch').addEventListener('input',renderPerformance);try{let res=await fetch('./data.json?v='+Date.now());if(res.ok){let data=await res.json();if(Array.isArray(data)&&data.length)loadRecords(data,false)}}catch(e){}try{let a=JSON.parse(localStorage.getItem(KEY)||'[]');if(!records.length&&a.length)loadRecords(a,false)}catch(e){}try{let p=JSON.parse(localStorage.getItem(PERF_KEY)||'null');if(p&&Array.isArray(p.records)&&p.records.length)loadPerformance(p.records,false,p.month||'')}catch(e){}renderDashboard()}
 
 
@@ -234,7 +242,7 @@ async function restoreCloudReports(){
   }
   // Apply any mapping loaded after legacy tracker restoration.
   hourlyRecords=hourlyRecords.map(r=>({...r,step:hourlyMasterMap[r.procedure]||r.step||'Not Mapped'}));
-  refreshHourlyFilters();renderHourly();
+  refreshHourlyFilters();renderHourly();renderAdjustments();
   if(!overview&&!performance&&!legacyHourly&&!hourlyItems.length)$('reportRangeText').textContent='Login successful — upload your first Excel report.';
   else $('reportRangeText').textContent='Saved cloud reports restored successfully.';
  }catch(err){console.error(err);$('reportRangeText').textContent='Cloud load error: '+err.message;alert('Cloud se data load nahi ho paya: '+err.message+'\nSupabase table/policies check karein.');}
@@ -246,6 +254,11 @@ async function handleCloudLogin(email,password){
   if(error){setLoginMessage(error.message);return;}
   showAuthenticatedUI(data.user); setLoginMessage(''); await restoreCloudReports();
 }
+
+function toggleUploadMenu(){const m=$('uploadMenu');if(m)m.classList.toggle('hidden');}
+function chooseUpload(inputId){$('uploadMenu')?.classList.add('hidden');$(inputId)?.click();}
+document.addEventListener('click',e=>{const wrap=e.target.closest('.upload-menu-wrap');if(!wrap)$('uploadMenu')?.classList.add('hidden');});
+
 async function initDashboard(){
   if(!window.supabase?.createClient){ setLoginMessage('Supabase library load nahi hui. Internet/CDN check karein.'); return; }
   supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
@@ -291,17 +304,16 @@ async function initDashboard(){
     if(!parsed.length)throw new Error('Adjustment Report mein Column A employee/reason aur Column B units ka data nahi mila.');
     hourlyAdjustmentRecords.push(...parsed);
     await cloudSaveFile('hourly',file,'adjustment');
-    renderHourly();
-    $('hourlyUploadStatus').textContent+=' • Adjustment Report saved to Supabase Cloud ('+parsed.length+' rows)';
-    alert('Adjustment Report successfully added and saved in Supabase Cloud.');
-   }catch(err){$('hourlyUploadStatus').textContent='Adjustment upload error: '+err.message;alert('Adjustment upload failed: '+err.message);}
+    renderAdjustments();
+    $('adjustmentUploadStatus').textContent='Adjustment Report saved to Supabase Cloud ('+parsed.length+' entries).';
+    alert('Adjustment Report successfully added and saved in Supabase Cloud. Open Adjustments tab.');
+   }catch(err){$('adjustmentUploadStatus').textContent='Adjustment upload error: '+err.message;alert('Adjustment upload failed: '+err.message);}
    e.target.value='';
   });
   ['filterFrom','filterTo','filterShift','filterDept'].forEach(id=>$(id).addEventListener('change',renderDashboard));
   $('filterEmp').addEventListener('input',renderDashboard);
   ['perfFrom','perfTo','perfDept'].forEach(id=>$(id).addEventListener('change',renderPerformance));
   $('perfSearch').addEventListener('input',renderPerformance);
-  ['hourlyDate','hourlyDept','hourlyStep'].forEach(id=>$(id)?.addEventListener('change',renderHourly));
   $('hourlySearch')?.addEventListener('input',renderHourly);
   const {data:{session}}=await supabaseClient.auth.getSession();
   if(session?.user){showAuthenticatedUI(session.user);await restoreCloudReports();}

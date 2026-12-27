@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Attendance & Punctuality Dashboard</title>
+  <title>Easydent Dashboard</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -203,6 +203,12 @@
 .hourly-chart-grid .chart-box{height:280px;position:relative}
 .hourly-table{min-width:1250px}
 @media(max-width:900px){.hourly-upload-grid,.hourly-chart-grid{grid-template-columns:1fr}}
+
+    .upload-menu-wrap{position:relative;display:inline-block}
+    .upload-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:1000;min-width:285px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 12px 28px rgba(15,23,42,.18);padding:6px}
+    .upload-menu button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:10px 12px;border-radius:5px;color:var(--text);font-size:.84rem;cursor:pointer}
+    .upload-menu button:hover{background:#eff6ff;color:#1d4ed8}
+
 </style>
 </head>
 <body>
@@ -225,7 +231,18 @@
   <div class="actions">
     <span id="userBar" class="hidden"><span id="userEmail"></span><button class="btn btn-light" id="logoutButton" type="button">Logout</button></span>
     <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" class="hidden" />
-    <button class="btn btn-primary" onclick="document.getElementById('excelInput').click()">&#11014; Upload Excel</button>
+    <input type="file" id="hourlyTrackerInput" accept=".xlsx,.xls,.csv" class="hidden" />
+    <input type="file" id="hourlyMasterInput" accept=".xlsx,.xls,.csv" class="hidden" />
+    <input type="file" id="hourlyAdjustmentInput" accept=".xlsx,.xls,.csv" class="hidden" />
+    <div class="upload-menu-wrap">
+      <button class="btn btn-primary" type="button" onclick="toggleUploadMenu()">&#11014; Upload Excel ▾</button>
+      <div id="uploadMenu" class="upload-menu hidden">
+        <button type="button" onclick="chooseUpload('excelInput')">Attendance / Team Performance</button>
+        <button type="button" onclick="chooseUpload('hourlyTrackerInput')">Hourly Output – Procedure Tracker</button>
+        <button type="button" onclick="chooseUpload('hourlyMasterInput')">Hourly Output – Master Procedure Data</button>
+        <button type="button" onclick="chooseUpload('hourlyAdjustmentInput')">Adjustment Report</button>
+      </div>
+    </div>
     <button class="btn btn-success" onclick="exportDataJson()">&#11015; Save for All Browsers (data.json)</button>
     <button class="btn btn-light" onclick="window.print()">Print / PDF</button>
     <button class="btn btn-light" onclick="resetDashboard()">Reset</button>
@@ -236,6 +253,7 @@
   <button class="active" onclick="switchTab('overview', this)">Team Overview</button>
   <button onclick="switchTab('performance', this)">Team Performance</button>
   <button onclick="switchTab('hourly', this)">Hourly Output</button>
+  <button onclick="switchTab('adjustments', this)">Adjustments</button>
 </nav>
 
 <main>
@@ -442,17 +460,12 @@
     <div class="perf-note">Note: The supplied performance workbook contains monthly employee summaries, not daily performance dates. Date filters select the report month; they do not split monthly totals into individual days.</div>
   </div>
 
-  <!-- HOURLY OUTPUT TAB (separate from existing attendance/performance logic) -->
+  <!-- HOURLY OUTPUT TAB: tracker and master mapping only -->
   <div id="tab-hourly" class="hidden">
     <section class="card">
-      <h3>Hourly Units & Adjustments Dashboard</h3>
-      <div class="card-sub">Upload all three source reports. New uploads are added to previous records; they do not replace earlier uploads.</div>
-      <div class="hourly-upload-grid">
-        <label>1. Procedure Tracker<input type="file" id="hourlyTrackerInput" accept=".xlsx,.xls,.csv"></label>
-        <label>2. Master Procedure Data<input type="file" id="hourlyMasterInput" accept=".xlsx,.xls,.csv"></label>
-        <label>3. Adjustment Report<input type="file" id="hourlyAdjustmentInput" accept=".xlsx,.xls,.csv"></label>
-      </div>
-      <div id="hourlyUploadStatus" class="hourly-note">Upload the three reports to build the dashboard. Previously uploaded data is retained.</div>
+      <h3>Hourly Units Dashboard</h3>
+      <div class="card-sub">Upload Procedure Tracker and Master Procedure Data using the top Upload Excel menu. New uploads are added to previous cloud records.</div>
+      <div id="hourlyUploadStatus" class="hourly-note">Upload Procedure Tracker and Master Procedure Data from the Upload Excel menu.</div>
     </section>
     <section class="filters">
       <div class="filter-group"><label for="hourlyFrom">From Date</label><input type="date" id="hourlyFrom"></div>
@@ -464,15 +477,27 @@
     <section class="kpi-grid hourly-kpis">
       <div class="kpi-card"><div class="kpi-title">Total Units</div><div class="kpi-val" id="hourlyTotal">0</div><div class="kpi-sub">Units + Remake Units</div></div>
       <div class="kpi-card"><div class="kpi-title">Average Hourly Units</div><div class="kpi-val" id="hourlyAverage">0</div><div class="kpi-sub">Average units per active hour</div></div>
-      <div class="kpi-card"><div class="kpi-title">Adjustment Units</div><div class="kpi-val" id="hourlyAdjustment">0</div><div class="kpi-sub">From Adjustment Report</div></div>
-      <div class="kpi-card"><div class="kpi-title">Adjustment Percentage</div><div class="kpi-val" id="hourlyAdjustmentPct">0%</div><div class="kpi-sub">Adjustment Units ÷ Total Units</div></div>
+    </section>
+    <section class="card"><h3>Hour-wise Output by Department</h3><div class="card-sub">24-hour plant reporting day: 07:00 AM to next day 06:59 AM</div><div class="chart-box"><canvas id="hourlyDeptChart"></canvas></div></section>
+    <section class="card"><h3>Technician's Hourly Units Table</h3><div class="card-sub" id="hourlyTableSub">Hourly output = Units + Remake Units</div><div class="table-wrap"><table class="hourly-table"><thead id="hourlyTableHead"></thead><tbody id="hourlyTableBody"><tr><td>Upload Procedure Tracker to view hourly output.</td></tr></tbody></table></div></section>
+  </div>
+
+  <!-- ADJUSTMENT SUMMARY TAB: charts and KPIs only, no data table -->
+  <div id="tab-adjustments" class="hidden">
+    <section class="card">
+      <h3>Adjustment Summary Dashboard</h3>
+      <div class="card-sub">Upload the Adjustment Report from the top Upload Excel menu. New reports are appended to saved cloud records. Blank Column A rows are ignored.</div>
+      <div id="adjustmentUploadStatus" class="hourly-note">No adjustment report uploaded yet.</div>
+    </section>
+    <section class="kpi-grid hourly-kpis">
+      <div class="kpi-card"><div class="kpi-title">Total Adjustment Units</div><div class="kpi-val" id="adjTotal">0</div><div class="kpi-sub">Valid units from Column B</div></div>
+      <div class="kpi-card"><div class="kpi-title">Technicians</div><div class="kpi-val" id="adjTechCount">0</div><div class="kpi-sub">Employees with adjustments</div></div>
+      <div class="kpi-card"><div class="kpi-title">Adjustment Reasons</div><div class="kpi-val" id="adjReasonCount">0</div><div class="kpi-sub">Unique adjustment reasons</div></div>
     </section>
     <section class="hourly-chart-grid">
-      <div class="card"><h3>Hour-wise Booked Off Units</h3><div class="chart-box"><canvas id="hourlyDeptChart"></canvas></div></div>
-      <div class="card"><h3>Reason-wise Adjustment</h3><div class="chart-box"><canvas id="hourlyReasonChart"></canvas></div></div>
-      <div class="card"><h3>Adjustment Units by Technician</h3><div class="chart-box"><canvas id="hourlyAdjustmentChart"></canvas></div></div>
+      <div class="card"><h3>Reason-wise Adjustment Units</h3><div class="chart-box"><canvas id="adjReasonChart"></canvas></div></div>
+      <div class="card"><h3>Adjustment Units by Technician</h3><div class="chart-box"><canvas id="adjTechChart"></canvas></div></div>
     </section>
-    <section class="card"><h3>Technician's Hourly Units Table</h3><div class="card-sub" id="hourlyTableSub">Hourly output = Units + Remake Units</div><div class="table-wrap"><table class="hourly-table"><thead id="hourlyTableHead"></thead><tbody id="hourlyTableBody"><tr><td>Upload Procedure Tracker to view hourly output.</td></tr></tbody></table></div></section>
   </div>
 
 
