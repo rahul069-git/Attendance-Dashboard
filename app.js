@@ -37,50 +37,103 @@ function loadPerformance(arr,persist=true,month=''){let incoming=arr.map(r=>({..
 function renderPerformance(){let rs=filteredPerformance(),sum=k=>rs.reduce((a,r)=>a+(Number(r[k])||0),0),avg=k=>{let vals=rs.map(r=>r[k]).filter(v=>v!=null&&Number.isFinite(Number(v)));return vals.length?vals.reduce((a,b)=>a+Number(b),0)/vals.length:0};const set=(id,v)=>$(id).textContent=v;set('perfUnits',Math.round(sum('units')).toLocaleString('en-IN'));set('perfAdjustment',Math.round(sum('adjustment')).toLocaleString('en-IN'));set('perfProductivity',avg('productivity').toFixed(1)+'%');set('perfEfficiency',avg('efficiency').toFixed(1)+'%');set('perfPresent',sum('present').toFixed(1));set('perfLeaves',sum('leaves').toFixed(1));set('perfLwp',sum('lwp').toFixed(1));let ranked=[...rs].sort((a,b)=>b.score-a.score);let top=ranked[0];set('perfTopName',top?top.empName:'No matching employee');set('perfTopMeta',top?top.empCode+' • '+top.dept:'Adjust filters or upload performance data');set('perfTopScore',top?top.score.toFixed(1)+'%':'—');set('perfTableSub',rs.length+' employees'+(performanceReportMonth?' • Report month: '+performanceReportMonth:''));$('perfTableBody').innerHTML=ranked.map(r=>'<tr><td>'+esc(r.empCode)+'</td><td>'+esc(r.empName)+'</td><td>'+esc(r.dept)+'</td><td>'+r.units.toLocaleString('en-IN')+'</td><td>'+r.adjustment.toLocaleString('en-IN')+'</td><td>'+(r.productivity==null?'—':r.productivity.toFixed(1)+'%')+'</td><td>'+(r.efficiency==null?'—':r.efficiency.toFixed(1)+'%')+'</td><td>'+r.present.toFixed(1)+'</td><td>'+r.leaves.toFixed(1)+'</td><td>'+r.lwp.toFixed(1)+'</td><td><strong>'+r.score.toFixed(1)+'%</strong></td><td>'+esc(r.remarks)+'</td></tr>').join('')||'<tr><td colspan="12">No performance records match these filters</td></tr>';let groups={};rs.forEach(r=>{if(r.productivity!=null)(groups[r.dept]??=[]).push(r.productivity)});let labels=Object.keys(groups).sort(),values=labels.map(k=>groups[k].reduce((a,b)=>a+b,0)/groups[k].length);chart('perfDeptChart','bar',labels,[{label:'Productivity (%)',data:values,backgroundColor:'#2563eb'}],{scales:{y:{beginAtZero:true,max:100}}});let top10=ranked.slice(0,10).reverse();chart('perfTopChart','bar',top10.map(r=>r.empName),[{label:'Performance score (%)',data:top10.map(r=>r.score),backgroundColor:'#16a34a'}],{indexAxis:'y',scales:{x:{beginAtZero:true,max:100}}})}
 const HOURLY_MASTER={"Wax S/F":{"step":"Wax S/F","dept":"Emax"},"[R] Wax S/F":{"step":"Wax S/F","dept":"Emax"},"Washing":{"step":"Washing","dept":"Washing"},"Washing & ETCH":{"step":"Washing","dept":"Washing"},"[R] Washing":{"step":"Washing","dept":"Washing"},"[A] Washing":{"step":"Washing","dept":"Washing"},"[R] Washing & ETCH":{"step":"Washing","dept":"Washing"},"[A] Washing & ETCH":{"step":"Washing","dept":"Washing"},"Thermopressing":{"step":"Thermopressing","dept":"Removable"},"[R] Thermopressing":{"step":"Thermopressing","dept":"Removable"},"[A] Thermopressing":{"step":"Thermopressing","dept":"Removable"},"Stain & Glaze":{"step":"Stain & Glaze","dept":"Stain & Glaze"},"[R] Stain & Glaze":{"step":"Stain & Glaze","dept":"Stain & Glaze"},"[A] Stain & Glaze":{"step":"Stain & Glaze","dept":"Stain & Glaze"},"SG In-process QC":{"step":"SG In-process QC","dept":"SG In-process QC"},"[R] SG In-process QC":{"step":"SG In-process QC","dept":"SG In-process QC"},"SF In-process QC":{"step":"SF In-process QC","dept":"SF In-process QC"},"[R] SF In-process QC":{"step":"SF In-process QC","dept":"SF In-process QC"},"[A] SF In-process QC":{"step":"SF In-process QC","dept":"SF In-process QC"},"Seat & Finish":{"step":"Seat & Finish","dept":"Seat & Finish"},"[A] Seat & Finish":{"step":"Seat & Finish","dept":"Seat & Finish"},"Seat & Finish For Reduction Coping":{"step":"Seat & Finish","dept":"Seat & Finish"},"[R] Seat & Finish":{"step":"Seat & Finish","dept":"Seat & Finish"},"[A] Seat & Finish For Reduction Coping":{"step":"Seat & Finish","dept":"Seat & Finish"},"[R] Seat & Finish For Reduction Coping":{"step":"Seat & Finish","dept":"Seat & Finish"},"Sand Blasting 2":{"step":"Sand Blasting 2","dept":"Sand Blasting 2"},"[R] Sand Blasting 2":{"step":"Sand Blasting 2","dept":"Sand Blasting 2"},"[A] Sand Blasting 2":{"step":"Sand Blasting 2","dept":"Sand Blasting 2"},"Sand Blasting 1":{"step":"Sand Blasting 1","dept":"Sand Blasting 1"},"Sand Blasting 1a":{"step":"Sand Blasting 1","dept":"Sand Blasting 1"},"[R] Sand Blasting 1":{"step":"Sand Blasting 1","dept":"Sand Blasting 1"},"[A] Sand Blasting 1":{"step":"Sand Blasting 1","dept":"Sand Blasting 1"},"[R] Sand Blasting 1a":{"step":"Sand Blasting 1","dept":"Sand Blasting 1"},"Polish and Touch up":{"step":"Polish and Touch up","dept":"Polish and Touch up"},"[A] Polish and Touch up":{"step":"Polish and Touch up","dept":"Polish and Touch up"},"[R] Polish and Touch up":{"step":"Polish and Touch up","dept":"Polish and Touch up"},"Model Match":{"step":"Model Match","dept":"Model Match"},"[R] Model Match":{"step":"Model Match","dept":"Model Match"},"Finishing & Polishing":{"step":"Finishing & Polishing","dept":"Removable"},"[R] Finishing & Polishing":{"step":"Finishing & Polishing","dept":"Removable"},"[A] Finishing & Polishing":{"step":"Finishing & Polishing","dept":"Removable"},"Final QC":{"step":"Final QC","dept":"Final QC"},"[R] Final QC":{"step":"Final QC","dept":"Final QC"},"Divest":{"step":"Divest","dept":"Emax"},"[R] Divest":{"step":"Divest","dept":"Emax"},"Crown & Model Match":{"step":"Crown & Model Match","dept":"C&MM"},"[R] Crown & Model Match":{"step":"Crown & Model Match","dept":"C&MM"},"[A] Crown & Model Match":{"step":"Crown & Model Match","dept":"C&MM"},"Post Sinter QC":{"step":"Crown & Model Match","dept":"C&MM"},"Contouring":{"step":"Contouring","dept":"Layering"},"Contour":{"step":"Contouring","dept":"Layering"},"[R] Contouring":{"step":"Contouring","dept":"Layering"},"[R] Contour":{"step":"Contouring","dept":"Layering"},"Case Design":{"step":"Case Design","dept":"Design"},"[A] Case Design":{"step":"Case Design","dept":"Design"},"[R] Case Design":{"step":"Case Design","dept":"Design"},"Case Design 2":{"step":"Case Design","dept":"Design"},"Build for Cutback":{"step":"Build for Cutback","dept":"Layering"},"[R] Build for Cutback":{"step":"Build for Cutback","dept":"Layering"}};
 
-let hourlyRecords=[];
+
+let hourlyRecords=[], hourlyMasterMap={}, hourlyAdjustmentRecords=[];
 function hourlyDateValue(v){
-  if(v instanceof Date && !isNaN(v)) return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
-  let s=String(v??'').trim(); if(!s)return '';
-  let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
-  if(m){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let day,mon;if(a>12){day=a;mon=b}else{mon=a;day=b}return y+'-'+String(mon).padStart(2,'0')+'-'+String(day).padStart(2,'0')}
-  let d=new Date(s); if(!isNaN(d))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  return '';
+ if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+ let s=String(v??'').trim();if(!s)return '';let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
+ if(m){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let day=a>12?a:b>12?b:a,mon=a>12?b:b>12?a:a;return y+'-'+String(mon).padStart(2,'0')+'-'+String(day).padStart(2,'0')}
+ let d=new Date(s);return isNaN(d)?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 function hourlyNumber(v){if(v==null||v==='')return 0;let n=Number(String(v).replace(/[, ]/g,''));return Number.isFinite(n)?n:0}
-function parseHourlyMatrix(matrix){
-  let headerIndex=matrix.findIndex(r=>r.some(v=>String(v).trim().toLowerCase()==='procedure')&&r.some(v=>String(v).trim().toLowerCase().includes('booked off')));
-  if(headerIndex<0) return [];
-  const heads=matrix[headerIndex].map(v=>String(v??'').trim().toLowerCase());
-  const ix=(...names)=>heads.findIndex(v=>names.includes(v));
-  const c={procedure:ix('procedure'),booked:ix('booked off'),employee:ix('tech id - name','tech id-name'),units:ix('units'),remake:ix('remake units'),empId:ix('initials - userid','initials - user id')};
-  if([c.procedure,c.booked,c.employee,c.units,c.remake].some(v=>v<0))return [];
-  const out=[];
-  for(const row of matrix.slice(headerIndex+1)){
-    const dateTime=String(row[c.booked]??'').trim(); if(!dateTime)continue;
-    const date=hourlyDateValue(dateTime);if(!date)continue;
-    let timeMatch=dateTime.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::\d{2})?/),hour=timeMatch?+timeMatch[1]:NaN;
-    if(!Number.isInteger(hour)||hour<0||hour>23){let dt=new Date(dateTime);hour=isNaN(dt)?NaN:dt.getHours()}
-    if(!Number.isInteger(hour)||hour<0||hour>23)continue;
-    const procedure=String(row[c.procedure]??'').trim(),map=HOURLY_MASTER[procedure]||{step:'Not Mapped',dept:'Not Mapped'};
-    const emp=String(row[c.employee]??'').trim();if(!emp)continue;
-    const units=hourlyNumber(row[c.units]),remake=hourlyNumber(row[c.remake]);
-    out.push({date,hour,employee:emp,empId:c.empId>=0?String(row[c.empId]??'').trim():'',procedure,step:map.step,dept:map.dept,output:units+remake,units,remake});
+function normalizeTech(v){return String(v||'').toLowerCase().replace(/^\s*[a-z]*\d+\s*[-–]\s*/,'').replace(/\s+/g,' ').trim()}
+function parseMasterProcedure(matrix){
+ let hi=matrix.findIndex(r=>r.some(v=>String(v).trim().toLowerCase()==='procedure')&&r.some(v=>/master\s*steps|procedure\s*step/i.test(String(v))));
+ if(hi<0)throw Error('Master Procedure Data mein Procedure aur Master Steps headers nahi mile.');
+ let h=matrix[hi].map(v=>String(v||'').trim().toLowerCase()),p=h.indexOf('procedure'),s=h.findIndex(v=>/master\s*steps|procedure\s*step/i.test(v));
+ let map={};for(let r of matrix.slice(hi+1)){let key=String(r[p]||'').trim(),step=String(r[s]||'').trim();if(key&&step)map[key]=step;}
+ if(!Object.keys(map).length)throw Error('Master Procedure Data mein mapping rows nahi mili.');return map;
+}
+function parseAdjustmentMatrix(matrix){
+ let current='',out=[];
+ for(const r of matrix){
+  const a=String(r[0]??'').trim(),b=r[1];
+  if(!a)continue; // blank Column A: ignore its Column B units as requested
+  const numericA=Number(a.replace(/[, ]/g,''));
+  if(Number.isFinite(numericA)&&a!=='')continue; // subtotal/total row
+  const units=hourlyNumber(b);
+  if((b==null||b==='')&&/[a-z]/i.test(a)){current=a;continue;}
+  if(current&&b!==''&&b!=null&&units!==0){
+   out.push({employee:current,employeeKey:normalizeTech(current),reason:a,units});
   }
-  return out;
+ }
+ return out;
 }
-function filteredHourly(){const date=$('hourlyDate').value,dept=$('hourlyDept').value,step=$('hourlyStep').value,q=$('hourlySearch').value.trim().toLowerCase();return hourlyRecords.filter(r=>(!date||r.date===date)&&(dept==='ALL'||r.dept===dept)&&(step==='ALL'||r.step===step)&&(!q||r.employee.toLowerCase().includes(q)||r.empId.toLowerCase().includes(q)))}
-function loadHourly(arr){hourlyRecords=arr;const dates=[...new Set(arr.map(r=>r.date))].sort();$('hourlyDate').value=dates.at(-1)||'';const depts=[...new Set(arr.map(r=>r.dept))].sort(),steps=[...new Set(arr.map(r=>r.step))].sort();$('hourlyDept').innerHTML='<option value="ALL">All Sub Departments</option>'+depts.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');$('hourlyStep').innerHTML='<option value="ALL">All Procedure Steps</option>'+steps.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');$('hourlySearch').value='';$('hourlyUploadStatus').textContent=arr.length.toLocaleString('en-IN')+' procedure rows loaded • '+dates[0]+' to '+dates.at(-1);try{localStorage.setItem('hourly_output_data_v1',JSON.stringify(hourlyRecords))}catch(e){$('hourlyUploadStatus').textContent+=' • Browser storage full; please keep source file'}renderHourly()}
-function renderHourly(){if(!$('hourlyDate'))return;const rs=filteredHourly(),sum=rs.reduce((a,r)=>a+r.output,0),employees=new Set(rs.map(r=>r.employee));$('hourlyTotal').textContent=sum.toLocaleString('en-IN',{maximumFractionDigits:2});$('hourlyEmployees').textContent=employees.size.toLocaleString('en-IN');$('hourlyUnmapped').textContent=new Set(rs.filter(r=>r.step==='Not Mapped').map(r=>r.procedure)).size.toLocaleString('en-IN');
-  const depts=[...new Set(rs.map(r=>r.dept))].sort(),hours=Array.from({length:24},(_,i)=>i),datasets=depts.map((d,i)=>({label:d,data:hours.map(h=>rs.filter(r=>r.dept===d&&r.hour===h).reduce((a,r)=>a+r.output,0)),borderWidth:2,tension:.25}));
-  chart('hourlyDeptChart','line',hours.map(h=>String(h).padStart(2,'0')+':00'),datasets,{scales:{y:{beginAtZero:true,title:{display:true,text:'Output (Units + Remake Units)'}},x:{title:{display:true,text:'Hour'}}}});
-  $('hourlyTableHead').innerHTML='<tr><th>Employee</th><th>Sub Department</th>'+hours.map(h=>'<th>'+String(h).padStart(2,'0')+':00</th>').join('')+'<th>Total</th></tr>';
-  const groups=new Map();rs.forEach(r=>{const k=r.employee+'|'+r.dept;if(!groups.has(k))groups.set(k,{employee:r.employee,dept:r.dept,hours:Array(24).fill(0),total:0});const g=groups.get(k);g.hours[r.hour]+=r.output;g.total+=r.output});
-  const rows=[...groups.values()].sort((a,b)=>b.total-a.total);$('hourlyTableBody').innerHTML=rows.map(g=>'<tr><td>'+esc(g.employee)+'</td><td>'+esc(g.dept)+'</td>'+g.hours.map(v=>'<td>'+(v?Number(v.toFixed(2)).toLocaleString('en-IN'):'–')+'</td>').join('')+'<td><strong>'+Number(g.total.toFixed(2)).toLocaleString('en-IN')+'</strong></td></tr>').join('')||'<tr><td colspan="27">No hourly output matches the selected filters.</td></tr>';
-  $('hourlyTableSub').textContent=rows.length+' employees • '+$('hourlyDate').value+' • Output = Units + Remake Units';
+function parseHourlyMatrix(matrix){
+ let hi=matrix.findIndex(r=>r.some(v=>String(v).trim().toLowerCase()==='procedure')&&r.some(v=>String(v).trim().toLowerCase().includes('booked off')));
+ if(hi<0)return [];
+ const heads=matrix[hi].map(v=>String(v??'').trim().toLowerCase()),ix=(...n)=>heads.findIndex(v=>n.includes(v));
+ const c={procedure:ix('procedure'),booked:ix('booked off'),employee:ix('tech id - name','tech id-name'),units:ix('units','unit'),remake:ix('remake units'),empId:ix('initials - userid','initials - user id'),caseId:ix('case id'),dept:ix('dept','department')};
+ if([c.procedure,c.booked,c.employee,c.units,c.remake].some(v=>v<0))return [];
+ const out=[];
+ for(const row of matrix.slice(hi+1)){
+  const dt=String(row[c.booked]??'').trim(),date=hourlyDateValue(dt);if(!date)continue;
+  let tm=dt.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::\d{2})?/),hour=tm?+tm[1]:NaN;
+  if(!Number.isInteger(hour)||hour<0||hour>23){let d=new Date(dt);hour=isNaN(d)?NaN:d.getHours()}
+  if(!Number.isInteger(hour)||hour<0||hour>23)continue;
+  const employee=String(row[c.employee]??'').trim();if(!employee)continue;
+  const procedure=String(row[c.procedure]??'').trim(),step=hourlyMasterMap[procedure]||'Not Mapped';
+  const units=hourlyNumber(row[c.units]),remake=hourlyNumber(row[c.remake]);
+  out.push({date,hour,employee,empId:c.empId>=0?String(row[c.empId]??'').trim():'',procedure,step,dept:c.dept>=0?String(row[c.dept]??'').trim():'Not Mapped',output:units+remake,units,remake,caseId:c.caseId>=0?String(row[c.caseId]??''):''});
+ }
+ return out;
 }
-function setupHourly(){const input=$('hourlyExcelInput');if(input)input.addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(typeof XLSX==='undefined')throw Error('Excel reader library unavailable.');const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});let rows=[];for(const sn of wb.SheetNames){const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false});rows=parseHourlyMatrix(matrix);if(rows.length)break;}if(!rows.length)throw Error('Procedure, Booked Off, Tech ID - Name, Units aur Remake Units columns nahi mile.');loadHourly(rows);alert('Hourly Output data successfully loaded: '+rows.length+' rows.');}catch(err){$('hourlyUploadStatus').textContent='Import error: '+err.message;alert(err.message)}e.target.value=''});
-  ['hourlyDate','hourlyDept','hourlyStep'].forEach(id=>$(id)?.addEventListener('change',renderHourly));$('hourlySearch')?.addEventListener('input',renderHourly);
-  try{const saved=JSON.parse(localStorage.getItem('hourly_output_data_v1')||'[]');if(saved.length){hourlyRecords=saved;const dates=[...new Set(saved.map(r=>r.date))].sort();$('hourlyDate').value=dates.at(-1)||'';const depts=[...new Set(saved.map(r=>r.dept))].sort(),steps=[...new Set(saved.map(r=>r.step))].sort();$('hourlyDept').innerHTML='<option value="ALL">All Sub Departments</option>'+depts.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');$('hourlyStep').innerHTML='<option value="ALL">All Procedure Steps</option>'+steps.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');$('hourlyUploadStatus').textContent=saved.length.toLocaleString('en-IN')+' saved procedure rows restored';renderHourly()}}catch(e){}
+function filteredHourly(){
+ const from=$('hourlyFrom')?.value||'',to=$('hourlyTo')?.value||'',dept=$('hourlyDept').value,step=$('hourlyStep').value,q=$('hourlySearch').value.trim().toLowerCase();
+ return hourlyRecords.filter(r=>(!from||r.date>=from)&&(!to||r.date<=to)&&(dept==='ALL'||r.dept===dept)&&(step==='ALL'||r.step===step)&&(!q||r.employee.toLowerCase().includes(q)||r.empId.toLowerCase().includes(q)));
+}
+function refreshHourlyFilters(){
+ const dates=[...new Set(hourlyRecords.map(r=>r.date))].sort();
+ if(!$('hourlyFrom').value)$('hourlyFrom').value=dates[0]||'';
+ if(!$('hourlyTo').value)$('hourlyTo').value=dates.at(-1)||'';
+ const fill=(id,vals,label,selected)=>{const el=$(id),old=el.value;el.innerHTML='<option value="ALL">All '+label+'</option>'+vals.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');el.value=vals.includes(old)?old:'ALL';};
+ fill('hourlyDept',[...new Set(hourlyRecords.map(r=>r.dept).filter(Boolean))].sort(),'Departments');
+ fill('hourlyStep',[...new Set(hourlyRecords.map(r=>r.step).filter(Boolean))].sort(),'Processes');
+}
+function loadHourly(arr,append=true){
+ if(append)hourlyRecords.push(...arr);else hourlyRecords=arr;
+ refreshHourlyFilters();
+ $('hourlyUploadStatus').textContent=hourlyRecords.length.toLocaleString('en-IN')+' procedure rows loaded • '+(hourlyRecords.map(r=>r.date).sort()[0]||'')+' to '+(hourlyRecords.map(r=>r.date).sort().at(-1)||'')+' • New uploads added to existing data';
+ try{localStorage.setItem('hourly_output_data_v2',JSON.stringify(hourlyRecords));}catch(e){$('hourlyUploadStatus').textContent+=' • Browser cache full; cloud copies remain saved'}
+ renderHourly();
+}
+function renderHourly(){
+ if(!$('hourlyDate')&&!$('hourlyFrom'))return;
+ const rs=filteredHourly(),sum=rs.reduce((a,r)=>a+r.output,0),employees=new Set(rs.map(r=>r.employee)),hours=Array.from({length:24},(_,i)=>i);
+ const activeHours=new Set(rs.filter(r=>r.output>0).map(r=>r.hour)).size;
+ const adj=hourlyAdjustmentRecords,adjTotal=adj.reduce((a,r)=>a+r.units,0);
+ $('hourlyTotal').textContent=sum.toLocaleString('en-IN',{maximumFractionDigits:2});
+ $('hourlyAverage').textContent=(activeHours?sum/activeHours:0).toLocaleString('en-IN',{maximumFractionDigits:1});
+ $('hourlyAdjustment').textContent=adjTotal.toLocaleString('en-IN',{maximumFractionDigits:2});
+ $('hourlyAdjustmentPct').textContent=(sum?adjTotal/sum*100:0).toFixed(1)+'%';
+ const deptTotals=[...new Set(rs.map(r=>r.dept))].sort();
+ const ds=deptTotals.map(d=>({label:d,data:hours.map(h=>rs.filter(r=>r.dept===d&&r.hour===h).reduce((a,r)=>a+r.output,0)),borderWidth:2,tension:.25}));
+ chart('hourlyDeptChart','line',hours.map(h=>String(h).padStart(2,'0')+':00'),ds,{scales:{y:{beginAtZero:true,title:{display:true,text:'Units + Remake Units'}},x:{title:{display:true,text:'Hour'}}}});
+ const reasonMap=new Map();adj.forEach(r=>reasonMap.set(r.reason,(reasonMap.get(r.reason)||0)+r.units));
+ const reasons=[...reasonMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,15);
+ chart('hourlyReasonChart','bar',reasons.map(x=>x[0]),[{label:'Adjustment Units',data:reasons.map(x=>x[1])}],{indexAxis:'y',scales:{x:{beginAtZero:true}}});
+ const techMap=new Map();adj.forEach(r=>techMap.set(r.employee,(techMap.get(r.employee)||0)+r.units));
+ const tech=[...techMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12);
+ chart('hourlyAdjustmentChart','bar',tech.map(x=>x[0]),[{label:'Adjustment Units',data:tech.map(x=>x[1])}],{indexAxis:'y',scales:{x:{beginAtZero:true}}});
+ $('hourlyTableHead').innerHTML='<tr><th>Emp ID</th><th>Technician</th>'+hours.map(h=>'<th>'+String(h).padStart(2,'0')+':00</th>').join('')+'<th>Total Units</th></tr>';
+ const groups=new Map();rs.forEach(r=>{const k=r.empId+'|'+r.employee;if(!groups.has(k))groups.set(k,{empId:r.empId,employee:r.employee,hours:Array(24).fill(0),total:0});const g=groups.get(k);g.hours[r.hour]+=r.output;g.total+=r.output});
+ const rows=[...groups.values()].sort((a,b)=>b.total-a.total);
+ $('hourlyTableBody').innerHTML=rows.map(g=>'<tr><td>'+esc(g.empId)+'</td><td>'+esc(g.employee)+'</td>'+g.hours.map(v=>'<td>'+(v?Number(v.toFixed(2)).toLocaleString('en-IN'):'–')+'</td>').join('')+'<td><strong>'+Number(g.total.toFixed(2)).toLocaleString('en-IN')+'</strong></td></tr>').join('')||'<tr><td colspan="27">No hourly output matches the selected filters.</td></tr>';
+ $('hourlyTableSub').textContent=rows.length+' technicians • '+($('hourlyFrom').value||'All dates')+' to '+($('hourlyTo').value||'All dates')+' • Each hour = Units + Remake Units';
+}
+function setupHourly(){
+ ['hourlyFrom','hourlyTo','hourlyDept','hourlyStep'].forEach(id=>$(id)?.addEventListener('change',renderHourly));
+ $('hourlySearch')?.addEventListener('input',renderHourly);
 }
 
 function switchTab(tab,btn){document.querySelectorAll('.subnav button').forEach(b=>b.classList.remove('active'));btn?.classList.add('active');$('tab-overview').classList.toggle('hidden',tab!=='overview');$('tab-performance').classList.toggle('hidden',tab!=='performance');$('tab-hourly').classList.toggle('hidden',tab!=='hourly');if(tab==='performance')renderPerformance();if(tab==='hourly')renderHourly()}
@@ -107,15 +160,26 @@ function showAuthenticatedUI(user){
   if($('userEmail')) $('userEmail').textContent=user?.email||'';
 }
 function safeObjectName(name){ return String(name||'report.xlsx').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'report.xlsx'; }
-async function cloudSaveFile(tabKey,file){
+async function cloudSaveFile(tabKey,file,fileRole='main'){
   if(!supabaseClient||!cloudUser) throw new Error('Please login again before uploading.');
-  const path=tabKey+'/'+Date.now()+'_'+safeObjectName(file.name);
-  const uploaded=await supabaseClient.storage.from(STORAGE_BUCKET).upload(path,file,{ upsert:false, contentType:file.type||'application/octet-stream' });
-  if(uploaded.error) throw uploaded.error;
-  const meta={tab_key:tabKey,bucket_id:STORAGE_BUCKET,object_path:path,original_filename:file.name,uploaded_by:cloudUser.id,uploaded_at:new Date().toISOString()};
-  const saved=await supabaseClient.from('dashboard_uploads').upsert(meta,{onConflict:'tab_key'});
-  if(saved.error){ await supabaseClient.storage.from(STORAGE_BUCKET).remove([path]); throw saved.error; }
+  const path=tabKey+'/'+Date.now()+'_'+Math.random().toString(36).slice(2,8)+'_'+safeObjectName(file.name);
+  const uploaded=await supabaseClient.storage.from(STORAGE_BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+  if(uploaded.error)throw uploaded.error;
+  const meta={tab_key:tabKey,file_role:fileRole,bucket_id:STORAGE_BUCKET,object_path:path,original_filename:file.name,uploaded_by:cloudUser.id,uploaded_at:new Date().toISOString()};
+  const saved=await supabaseClient.from('dashboard_upload_history').insert(meta);
+  if(saved.error){await supabaseClient.storage.from(STORAGE_BUCKET).remove([path]);throw saved.error;}
   return path;
+}
+async function cloudLoadHistory(tabKey){
+  const q=await supabaseClient.from('dashboard_upload_history').select('tab_key,file_role,bucket_id,object_path,original_filename,uploaded_at').eq('tab_key',tabKey).order('uploaded_at',{ascending:true});
+  if(q.error)throw q.error;
+  const out=[];
+  for(const row of (q.data||[])){
+    const dl=await supabaseClient.storage.from(row.bucket_id).download(row.object_path);
+    if(dl.error)throw dl.error;
+    out.push({row,file:new File([dl.data],row.original_filename||'saved-report.xlsx',{type:dl.data.type||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});
+  }
+  return out;
 }
 async function cloudLoadTab(tabKey){
   const q=await supabaseClient.from('dashboard_uploads').select('bucket_id,object_path,original_filename').eq('tab_key',tabKey).maybeSingle();
@@ -129,27 +193,49 @@ async function parseAndLoadMainFile(file,showMessage=false){
   if(typeof XLSX==='undefined') throw new Error('Excel reader library unavailable. Check internet connection.');
   const wb=XLSX.read(await file.arrayBuffer(),{type:'array',raw:false}); let all=[],perf=[];
   for(const sn of wb.SheetNames){ const m=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false}); all.push(...parseMatrix(m,file.name),...parseDaily(m)); perf.push(...parsePerformance(m,file.name)); }
-  if(perf.length){ performanceRecords=[]; loadPerformance(perf,false,performanceReportMonth); $('reportRangeText').textContent='Performance report loaded: '+perf.length+' employees'; if(showMessage) alert('Team Performance data successfully imported and saved.'); return 'performance'; }
-  if(all.length){ records=[]; loadRecords(all,false); $('reportRangeText').textContent='Attendance report loaded: '+all.length+' daily records'; if(showMessage) alert('Attendance data successfully imported and saved.'); return 'overview'; }
+  if(perf.length){ loadPerformance(perf,false,performanceReportMonth); $('reportRangeText').textContent='Performance report loaded: '+perf.length+' employees'; if(showMessage) alert('Team Performance data successfully imported and saved.'); return 'performance'; }
+  if(all.length){ loadRecords(all,false); $('reportRangeText').textContent='Attendance report loaded: '+all.length+' daily records'; if(showMessage) alert('Attendance data successfully imported and saved.'); return 'overview'; }
   throw new Error('No compatible attendance or performance data found.');
 }
 async function parseAndLoadHourlyFile(file,showMessage=false){
-  if(typeof XLSX==='undefined') throw new Error('Excel reader library unavailable. Check internet connection.');
-  const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true}); let rows=[];
-  for(const sn of wb.SheetNames){ const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false}); rows=parseHourlyMatrix(matrix); if(rows.length) break; }
-  if(!rows.length) throw new Error('Procedure, Booked Off, Tech ID - Name, Units aur Remake Units columns nahi mile.');
-  loadHourly(rows); if(showMessage) alert('Hourly Output data successfully imported and saved.');
+ if(typeof XLSX==='undefined')throw new Error('Excel reader library unavailable.');
+ const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let rows=[];
+ for(const sn of wb.SheetNames){const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false});rows=parseHourlyMatrix(matrix);if(rows.length)break;}
+ if(!rows.length)throw new Error('Procedure Tracker mein Procedure, Booked Off, Tech ID - Name, Units aur Remake Units headers nahi mile.');
+ loadHourly(rows,true);if(showMessage)alert('Procedure Tracker added successfully.');
+}
+async function readWorkbookMatrices(file){
+ const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+ return wb.SheetNames.map(sn=>XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false}));
 }
 async function restoreCloudReports(){
-  $('reportRangeText').textContent='Loading saved reports from cloud…';
-  try{
-    const overview=await cloudLoadTab('overview'); if(overview){ await parseAndLoadMainFile(overview,false); }
-    const performance=await cloudLoadTab('performance'); if(performance){ await parseAndLoadMainFile(performance,false); }
-    const hourly=await cloudLoadTab('hourly'); if(hourly){ await parseAndLoadHourlyFile(hourly,false); }
-    if(!overview && !performance && !hourly) $('reportRangeText').textContent='Login successful — upload your first Excel report.';
-    else $('reportRangeText').textContent='Saved cloud reports restored successfully.';
-  }catch(err){ console.error(err); $('reportRangeText').textContent='Cloud load error: '+err.message; alert('Cloud se data load nahi ho paya: '+err.message+'\nSupabase table/bucket policies check karein.'); }
-  renderDashboard();
+ $('reportRangeText').textContent='Loading saved reports from cloud…';
+ try{
+  // Restore the original single-file pointers first for backward compatibility.
+  const overview=await cloudLoadTab('overview');if(overview)await parseAndLoadMainFile(overview,false);
+  const performance=await cloudLoadTab('performance');if(performance)await parseAndLoadMainFile(performance,false);
+  const legacyHourly=await cloudLoadTab('hourly');
+  // Restore all appended uploads from history. The master mapping is loaded before tracker rows.
+  for(const tab of ['overview','performance']){
+   const items=await cloudLoadHistory(tab);
+   for(const item of items)if(item.row.file_role==='main')await parseAndLoadMainFile(item.file,false);
+  }
+  const hourlyItems=await cloudLoadHistory('hourly');
+  for(const item of hourlyItems.filter(x=>x.row.file_role==='master')){
+   const mats=await readWorkbookMatrices(item.file);for(const m of mats){try{hourlyMasterMap={...hourlyMasterMap,...parseMasterProcedure(m)}}catch(e){}}
+  }
+  if(legacyHourly)await parseAndLoadHourlyFile(legacyHourly,false);
+  for(const item of hourlyItems.filter(x=>x.row.file_role==='tracker'))await parseAndLoadHourlyFile(item.file,false);
+  for(const item of hourlyItems.filter(x=>x.row.file_role==='adjustment')){
+   const mats=await readWorkbookMatrices(item.file);for(const m of mats){try{hourlyAdjustmentRecords.push(...parseAdjustmentMatrix(m))}catch(e){}}
+  }
+  // Apply any mapping loaded after legacy tracker restoration.
+  hourlyRecords=hourlyRecords.map(r=>({...r,step:hourlyMasterMap[r.procedure]||r.step||'Not Mapped'}));
+  refreshHourlyFilters();renderHourly();
+  if(!overview&&!performance&&!legacyHourly&&!hourlyItems.length)$('reportRangeText').textContent='Login successful — upload your first Excel report.';
+  else $('reportRangeText').textContent='Saved cloud reports restored successfully.';
+ }catch(err){console.error(err);$('reportRangeText').textContent='Cloud load error: '+err.message;alert('Cloud se data load nahi ho paya: '+err.message+'\nSupabase table/policies check karein.');}
+ renderDashboard();
 }
 async function handleCloudLogin(email,password){
   setLoginMessage('Signing in…');
@@ -168,11 +254,45 @@ async function initDashboard(){
     catch(err){$('reportRangeText').textContent='Upload error: '+err.message;alert('Upload failed: '+err.message);}
     e.target.value='';
   });
-  $('hourlyExcelInput').addEventListener('change',async e=>{
-    const file=e.target.files?.[0]; if(!file)return;
-    try{await parseAndLoadHourlyFile(file,false);await cloudSaveFile('hourly',file);$('hourlyUploadStatus').textContent+=' • Saved to cloud';alert('Hourly Output file successfully uploaded and saved in Supabase Cloud.');}
-    catch(err){$('hourlyUploadStatus').textContent='Import/upload error: '+err.message;alert('Hourly upload failed: '+err.message);}
-    e.target.value='';
+  setupHourly();
+  $('hourlyMasterInput')?.addEventListener('change',async e=>{
+   const file=e.target.files?.[0];if(!file)return;
+   try{
+    const mats=await readWorkbookMatrices(file);let map={};
+    for(const m of mats){try{map={...map,...parseMasterProcedure(m)}}catch(err){}}
+    if(!Object.keys(map).length)throw new Error('Master Procedure Data mein valid Procedure / Master Steps mapping nahi mili.');
+    hourlyMasterMap={...hourlyMasterMap,...map};
+    hourlyRecords=hourlyRecords.map(r=>({...r,step:hourlyMasterMap[r.procedure]||'Not Mapped'}));
+    refreshHourlyFilters();renderHourly();
+    await cloudSaveFile('hourly',file,'master');
+    $('hourlyUploadStatus').textContent='Master Procedure Data uploaded and saved to Supabase Cloud. '+Object.keys(hourlyMasterMap).length+' mappings loaded.';
+    alert('Master Procedure Data successfully uploaded and saved in Supabase Cloud.');
+   }catch(err){alert('Master upload failed: '+err.message);$('hourlyUploadStatus').textContent='Master upload error: '+err.message;}
+   e.target.value='';
+  });
+  $('hourlyTrackerInput')?.addEventListener('change',async e=>{
+   const file=e.target.files?.[0];if(!file)return;
+   try{
+    await parseAndLoadHourlyFile(file,false);
+    await cloudSaveFile('hourly',file,'tracker');
+    $('hourlyUploadStatus').textContent+=' • Procedure Tracker saved to Supabase Cloud';
+    alert('Procedure Tracker successfully added and saved in Supabase Cloud.');
+   }catch(err){$('hourlyUploadStatus').textContent='Tracker upload error: '+err.message;alert('Tracker upload failed: '+err.message);}
+   e.target.value='';
+  });
+  $('hourlyAdjustmentInput')?.addEventListener('change',async e=>{
+   const file=e.target.files?.[0];if(!file)return;
+   try{
+    const mats=await readWorkbookMatrices(file);let parsed=[];
+    for(const m of mats){const rows=parseAdjustmentMatrix(m);if(rows.length)parsed.push(...rows);}
+    if(!parsed.length)throw new Error('Adjustment Report mein Column A employee/reason aur Column B units ka data nahi mila.');
+    hourlyAdjustmentRecords.push(...parsed);
+    await cloudSaveFile('hourly',file,'adjustment');
+    renderHourly();
+    $('hourlyUploadStatus').textContent+=' • Adjustment Report saved to Supabase Cloud ('+parsed.length+' rows)';
+    alert('Adjustment Report successfully added and saved in Supabase Cloud.');
+   }catch(err){$('hourlyUploadStatus').textContent='Adjustment upload error: '+err.message;alert('Adjustment upload failed: '+err.message);}
+   e.target.value='';
   });
   ['filterFrom','filterTo','filterShift','filterDept'].forEach(id=>$(id).addEventListener('change',renderDashboard));
   $('filterEmp').addEventListener('input',renderDashboard);

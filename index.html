@@ -194,7 +194,16 @@
       body { background: #fff; }
       .card, .kpi-card { break-inside: avoid; }
     }
-  </style>
+  
+.hourly-upload-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+.hourly-upload-grid label{display:flex;flex-direction:column;gap:8px;font-weight:600;color:#334155}
+.hourly-upload-grid input{font-weight:400;max-width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+.hourly-chart-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:16px 0}
+.hourly-chart-grid .card{min-width:0}
+.hourly-chart-grid .chart-box{height:280px;position:relative}
+.hourly-table{min-width:1250px}
+@media(max-width:900px){.hourly-upload-grid,.hourly-chart-grid{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <div id="authGate">
@@ -436,28 +445,36 @@
   <!-- HOURLY OUTPUT TAB (separate from existing attendance/performance logic) -->
   <div id="tab-hourly" class="hidden">
     <section class="card">
-      <h3>Hourly Output Data</h3>
-      <div class="card-sub">Upload the CUS Procedure Tracker Excel file. Output is calculated as Units + Remake Units.</div>
-      <div class="hourly-upload-row">
-        <input type="file" id="hourlyExcelInput" accept=".xlsx,.xls,.csv" />
-        <span id="hourlyUploadStatus" class="hourly-note">No hourly output file uploaded yet.</span>
+      <h3>Hourly Units & Adjustments Dashboard</h3>
+      <div class="card-sub">Upload all three source reports. New uploads are added to previous records; they do not replace earlier uploads.</div>
+      <div class="hourly-upload-grid">
+        <label>1. Procedure Tracker<input type="file" id="hourlyTrackerInput" accept=".xlsx,.xls,.csv"></label>
+        <label>2. Master Procedure Data<input type="file" id="hourlyMasterInput" accept=".xlsx,.xls,.csv"></label>
+        <label>3. Adjustment Report<input type="file" id="hourlyAdjustmentInput" accept=".xlsx,.xls,.csv"></label>
       </div>
+      <div id="hourlyUploadStatus" class="hourly-note">Upload the three reports to build the dashboard. Previously uploaded data is retained.</div>
     </section>
     <section class="filters">
-      <div class="filter-group"><label for="hourlyDate">Date</label><input type="date" id="hourlyDate" /></div>
-      <div class="filter-group"><label for="hourlyDept">Sub Department</label><select id="hourlyDept"><option value="ALL">All Sub Departments</option></select></div>
-      <div class="filter-group"><label for="hourlyStep">Procedure Steps</label><select id="hourlyStep"><option value="ALL">All Procedure Steps</option></select></div>
-      <div class="filter-group"><label for="hourlySearch">Employee Search</label><input type="search" id="hourlySearch" placeholder="Search employee name / ID" autocomplete="off" /></div>
+      <div class="filter-group"><label for="hourlyFrom">From Date</label><input type="date" id="hourlyFrom"></div>
+      <div class="filter-group"><label for="hourlyTo">To Date</label><input type="date" id="hourlyTo"></div>
+      <div class="filter-group"><label for="hourlyDept">Department</label><select id="hourlyDept"><option value="ALL">All Departments</option></select></div>
+      <div class="filter-group"><label for="hourlyStep">Process</label><select id="hourlyStep"><option value="ALL">All Processes</option></select></div>
+      <div class="filter-group"><label for="hourlySearch">Search (Tech Name or Emp ID)</label><input type="search" id="hourlySearch" placeholder="Search technician / employee ID" autocomplete="off"></div>
     </section>
     <section class="kpi-grid hourly-kpis">
-      <div class="kpi-card"><div class="kpi-title">Total Hourly Output</div><div class="kpi-val" id="hourlyTotal">0</div><div class="kpi-sub">Units + Remake Units</div></div>
-      <div class="kpi-card"><div class="kpi-title">Employees</div><div class="kpi-val" id="hourlyEmployees">0</div><div class="kpi-sub">Employees with output on selected date</div></div>
-      <div class="kpi-card"><div class="kpi-title">Unmapped Procedures</div><div class="kpi-val" id="hourlyUnmapped">0</div><div class="kpi-sub">Procedure names missing in Master Steps</div></div>
+      <div class="kpi-card"><div class="kpi-title">Total Units</div><div class="kpi-val" id="hourlyTotal">0</div><div class="kpi-sub">Units + Remake Units</div></div>
+      <div class="kpi-card"><div class="kpi-title">Average Hourly Units</div><div class="kpi-val" id="hourlyAverage">0</div><div class="kpi-sub">Average units per active hour</div></div>
+      <div class="kpi-card"><div class="kpi-title">Adjustment Units</div><div class="kpi-val" id="hourlyAdjustment">0</div><div class="kpi-sub">From Adjustment Report</div></div>
+      <div class="kpi-card"><div class="kpi-title">Adjustment Percentage</div><div class="kpi-val" id="hourlyAdjustmentPct">0%</div><div class="kpi-sub">Adjustment Units ÷ Total Units</div></div>
     </section>
-    <section class="card"><h3>Sub-department-wise Hourly Output</h3><div class="card-sub">Hourly total output for selected date and filters</div><div class="chart-box"><canvas id="hourlyDeptChart"></canvas></div></section>
-    <section class="card"><h3>Employee-wise Hourly Output</h3><div class="card-sub" id="hourlyTableSub">Each cell shows Units + Remake Units for that hour</div><div class="table-wrap"><table class="hourly-table"><thead id="hourlyTableHead"></thead><tbody id="hourlyTableBody"><tr><td>Upload the CUS Procedure Tracker file to view hourly output.</td></tr></tbody></table></div></section>
-    <div class="hourly-note">Procedure mapping is taken from the supplied Master Steps.xlsx. Procedures not found in that master are shown as “Not Mapped”; no mapping is guessed.</div>
+    <section class="hourly-chart-grid">
+      <div class="card"><h3>Hour-wise Booked Off Units</h3><div class="chart-box"><canvas id="hourlyDeptChart"></canvas></div></div>
+      <div class="card"><h3>Reason-wise Adjustment</h3><div class="chart-box"><canvas id="hourlyReasonChart"></canvas></div></div>
+      <div class="card"><h3>Adjustment Units by Technician</h3><div class="chart-box"><canvas id="hourlyAdjustmentChart"></canvas></div></div>
+    </section>
+    <section class="card"><h3>Technician's Hourly Units Table</h3><div class="card-sub" id="hourlyTableSub">Hourly output = Units + Remake Units</div><div class="table-wrap"><table class="hourly-table"><thead id="hourlyTableHead"></thead><tbody id="hourlyTableBody"><tr><td>Upload Procedure Tracker to view hourly output.</td></tr></tbody></table></div></section>
   </div>
+
 
 </main>
 
