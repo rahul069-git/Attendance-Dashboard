@@ -39,6 +39,7 @@ const HOURLY_MASTER={"Wax S/F":{"step":"Wax S/F","dept":"Emax"},"[R] Wax S/F":{"
 
 
 let hourlyRecords=[], hourlyMasterMap={}, hourlyAdjustmentRecords=[];
+let bookingRecords=[], bookingMasterMap={};
 function hourlyDateParts(v){
  // Reject Excel's empty/zero-date serials (1899/1900) and any date before 2000.
  // Valid reporting records in this dashboard are modern production dates.
@@ -176,12 +177,123 @@ function renderAdjustments(){
  chart('adjTechChart','bar',tt.map(x=>x[0]),[{label:'Adjustment Units',data:tt.map(x=>x[1]),backgroundColor:'#0d9488'}],{indexAxis:'y',scales:{x:{beginAtZero:true}}});
  if($('adjustmentUploadStatus')&&data.length)$('adjustmentUploadStatus').textContent=data.length.toLocaleString('en-IN')+' adjustment entries loaded • Total valid units: '+total.toLocaleString('en-IN')+' • Blank employee/reason rows ignored.';
 }
+
+// ---------------- HOURLY IN AND OUT (BOOKING REPORTS) ----------------
+function bookingKey(v){return String(v??'').replace(/^\s+|\s+$/g,'').replace(/\s+/g,' ').toLowerCase();}
+function parseBookingMaster(matrix){
+ const hi=matrix.findIndex(r=>r.some(v=>bookingKey(v)==='procedure')&&r.some(v=>bookingKey(v)==='process step')&&r.some(v=>bookingKey(v)==='sub department'));
+ if(hi<0)throw new Error('Booking master mein Procedure, Process Step aur Sub Department headers nahi mile.');
+ const h=matrix[hi].map(bookingKey),p=h.indexOf('procedure'),s=h.indexOf('process step'),d=h.indexOf('sub department');
+ const map={};
+ for(const row of matrix.slice(hi+1)){
+  const procedure=String(row[p]??'').trim(),step=String(row[s]??'').trim(),dept=String(row[d]??'').trim();
+  if(procedure&&step&&dept)map[bookingKey(procedure)]={procedure,step,dept};
+ }
+ if(!Object.keys(map).length)throw new Error('Booking master mein valid procedure mappings nahi mili.');
+ return map;
+}
+function bookingEmployee(v){
+ const s=String(v??'').trim(),m=s.match(/^([A-Z]{1,4}\d{3,})\s*-\s*(.+?)\s*$/i);
+ return m?{empId:m[1].toUpperCase(),name:m[2].trim()}:null;
+}
+function bookingReportingTime(value){
+ const p=hourlyDateParts(value);if(!p)return null;
+ let reportDate=p.date;
+ if(p.hour<7){const d=new Date(reportDate+'T00:00:00');d.setDate(d.getDate()-1);reportDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+ return {date:p.date,hour:p.hour,reportDate,hourSlot:(p.hour-7+24)%24};
+}
+function parseProcedureBookings(matrix){
+ const out=[];let employee=null;
+ for(let i=0;i<matrix.length;i++){
+  const row=matrix[i]||[],a=row[0],first=bookingKey(a);
+  if(first==='procedure'&&bookingKey(row[1]).replace(/\s/g,'')==='bookedon'){
+   employee=bookingEmployee(matrix[i-1]?.[0]);
+   continue;
+  }
+  if(!employee||typeof a!=='string')continue;
+  const procedure=String(a).trim(),mapping=bookingMasterMap[bookingKey(procedure)];
+  if(!mapping)continue; // Only procedures present in Booking.xlsx are allowed; no Unmapped bucket.
+  const bookedOn=bookingReportingTime(row[1]);
+  if(!bookedOn)continue; // No Booked On date/time: ignore the entire row.
+  const caseId=String(row[4]??'').trim();
+  if(!caseId)continue; // Count only rows carrying a case number in Column E.
+  const bookedOff=bookingReportingTime(row[3]);
+  out.push({empId:employee.empId,employee:employee.name,procedure:mapping.procedure,step:mapping.step,dept:mapping.dept,caseId,bookedOn,bookedOff});
+ }
+ return out;
+}
+function loadBookingRows(rows){
+ if(!Array.isArray(rows)||!rows.length)throw new Error('Procedure Bookings report mein valid mapped cases nahi mile. Booking.xlsx master pehle upload karein.');
+ bookingRecords.push(...rows);
+ refreshBookingFilters();renderBooking();
+ $('bookingUploadStatus').textContent=bookingRecords.length.toLocaleString('en-IN')+' mapped booking rows loaded • '+Object.keys(bookingMasterMap).length+' master procedures • Reporting day 07:00 to next day 06:59';
+}
+function refreshBookingFilters(){
+ const dates=[];
+ for(const r of bookingRecords){if(r.bookedOn?.reportDate)dates.push(r.bookedOn.reportDate);if(r.bookedOff?.reportDate)dates.push(r.bookedOff.reportDate);}
+ const valid=[...new Set(dates.filter(d=>/^20\d{2}-\d{2}-\d{2}$/.test(d)))].sort();
+ const from=$('bookingFrom'),to=$('bookingTo');
+ if(from&&to){from.min=valid[0]||'';from.max=valid.at(-1)||'';to.min=valid[0]||'';to.max=valid.at(-1)||'';if(valid.length){if(!valid.includes(from.value))from.value=valid[0];if(!valid.includes(to.value))to.value=valid.at(-1);}else{from.value='';to.value='';}}
+ const fill=(id,values,label)=>{const el=$(id);if(!el)return;const old=el.value;el.innerHTML='<option value="ALL">All '+label+'</option>'+values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');el.value=values.includes(old)?old:'ALL';};
+ fill('bookingDept',[...new Set(bookingRecords.map(r=>r.dept).filter(Boolean))].sort(),'Sub Departments');
+ fill('bookingStep',[...new Set(bookingRecords.map(r=>r.step).filter(Boolean))].sort(),'Procedure Steps');
+}
+function filteredBookingEvents(type){
+ const from=$('bookingFrom')?.value||'',to=$('bookingTo')?.value||'',dept=$('bookingDept')?.value||'ALL',step=$('bookingStep')?.value||'ALL',q=($('bookingSearch')?.value||'').trim().toLowerCase();
+ const key=type==='on'?'bookedOn':'bookedOff';
+ return bookingRecords.filter(r=>{
+  const ev=r[key];if(!ev)return false;
+  return (!from||ev.reportDate>=from)&&(!to||ev.reportDate<=to)&&(dept==='ALL'||r.dept===dept)&&(step==='ALL'||r.step===step)&&(!q||r.employee.toLowerCase().includes(q)||r.empId.toLowerCase().includes(q));
+ });
+}
+function bookingHourLabels(){return Array.from({length:24},(_,i)=>String((i+7)%24).padStart(2,'0')+':00');}
+function bookingEmployeeTable(rows,headId,bodyId,subId,eventLabel){
+ const labels=bookingHourLabels(),groups=new Map();
+ rows.forEach(r=>{const k=r.empId+'|'+r.employee;if(!groups.has(k))groups.set(k,{empId:r.empId,employee:r.employee,hours:Array(24).fill(0),total:0});const g=groups.get(k);g.hours[r[eventLabel].hourSlot]++;g.total++;});
+ const data=[...groups.values()].sort((a,b)=>b.total-a.total||a.employee.localeCompare(b.employee));
+ $(headId).innerHTML='<tr><th>EMP ID</th><th>EMPLOYEE NAME</th>'+labels.map(h=>'<th>'+h+'</th>').join('')+'<th>TOTAL CASES</th></tr>';
+ $(bodyId).innerHTML=data.map(g=>'<tr><td>'+esc(g.empId)+'</td><td>'+esc(g.employee)+'</td>'+g.hours.map(v=>'<td>'+(v||'–')+'</td>').join('')+'<td><strong>'+g.total.toLocaleString('en-IN')+'</strong></td></tr>').join('')||'<tr><td colspan="27">No cases match the selected filters.</td></tr>';
+ $(subId).textContent=data.length+' employees • '+eventLabel+' cases • Reporting day = 07:00 to next day 06:59';
+}
+function bookingEmployeeInOutTable(onRows,offRows){
+ const labels=bookingHourLabels(),groups=new Map();
+ const add=(rows,eventKey,type)=>rows.forEach(r=>{
+  const k=r.empId+'|'+r.employee;
+  if(!groups.has(k))groups.set(k,{empId:r.empId,employee:r.employee,inHours:Array(24).fill(0),outHours:Array(24).fill(0),inTotal:0,outTotal:0});
+  const g=groups.get(k),slot=r[eventKey].hourSlot;
+  if(type==='IN'){g.inHours[slot]++;g.inTotal++;}else{g.outHours[slot]++;g.outTotal++;}
+ });
+ add(onRows,'bookedOn','IN');add(offRows,'bookedOff','OUT');
+ const data=[...groups.values()].sort((a,b)=>(b.inTotal+b.outTotal)-(a.inTotal+a.outTotal)||a.employee.localeCompare(b.employee));
+ $('bookingInOutTableHead').innerHTML='<tr><th rowspan="2">EMP ID</th><th rowspan="2">EMPLOYEE NAME</th>'+labels.map(h=>'<th colspan="2">'+h+'</th>').join('')+'<th colspan="2">TOTAL</th></tr><tr>'+labels.map(()=>'<th>IN</th><th>OUT</th>').join('')+'<th>IN</th><th>OUT</th></tr>';
+ $('bookingInOutTableBody').innerHTML=data.map(g=>'<tr><td>'+esc(g.empId)+'</td><td>'+esc(g.employee)+'</td>'+g.inHours.map((v,i)=>'<td>'+(v||'–')+'</td><td>'+(g.outHours[i]||'–')+'</td>').join('')+'<td><strong>'+g.inTotal.toLocaleString('en-IN')+'</strong></td><td><strong>'+g.outTotal.toLocaleString('en-IN')+'</strong></td></tr>').join('')||'<tr><td colspan="52">No cases match the selected filters.</td></tr>';
+ $('bookingInOutTableSub').textContent=data.length+' employees • IN = Booked On (Column B) • OUT = Booked Off (Column D) • Reporting day = 07:00 to next day 06:59';
+}
+function renderBooking(){
+ if(!$('bookingFrom'))return;
+ const on=filteredBookingEvents('on'),off=filteredBookingEvents('off');
+ $('bookingOnTotal').textContent=on.length.toLocaleString('en-IN');
+ $('bookingOffTotal').textContent=off.length.toLocaleString('en-IN');
+ $('bookingEmployees').textContent=new Set([...on,...off].map(r=>r.empId)).size.toLocaleString('en-IN');
+ $('bookingSteps').textContent=new Set([...on,...off].map(r=>r.step)).size.toLocaleString('en-IN');
+ const labels=bookingHourLabels();
+ const buildSets=rows=>[...new Set(rows.map(r=>r.dept))].sort().map(d=>({label:d,data:Array.from({length:24},(_,h)=>rows.filter(r=>r.dept===d&&r.bookedOn&&r.bookedOn.hourSlot===h).length),borderWidth:2,tension:.22}));
+ const buildEventSets=(rows,key)=>[...new Set(rows.map(r=>r.dept))].sort().map(d=>({label:d,data:Array.from({length:24},(_,h)=>rows.filter(r=>r.dept===d&&r[key]&&r[key].hourSlot===h).length),borderWidth:2,tension:.22}));
+ chart('bookingOnChart','line',labels,buildEventSets(on,'bookedOn'),{scales:{y:{beginAtZero:true,title:{display:true,text:'Booked On Cases'}},x:{title:{display:true,text:'Reporting hour (07:00 to 06:59)'}}}});
+ chart('bookingOffChart','line',labels,buildEventSets(off,'bookedOff'),{scales:{y:{beginAtZero:true,title:{display:true,text:'Booked Off Cases'}},x:{title:{display:true,text:'Reporting hour (07:00 to 06:59)'}}}});
+ bookingEmployeeInOutTable(on,off);
+}
+function setupBooking(){
+ ['bookingFrom','bookingTo','bookingDept','bookingStep'].forEach(id=>$(id)?.addEventListener('change',renderBooking));
+ $('bookingSearch')?.addEventListener('input',renderBooking);
+}
+
 function setupHourly(){
  ['hourlyFrom','hourlyTo','hourlyDept','hourlyStep'].forEach(id=>$(id)?.addEventListener('change',renderHourly));
  $('hourlySearch')?.addEventListener('input',renderHourly);
 }
 
-function switchTab(tab,btn){document.querySelectorAll('.subnav button').forEach(b=>b.classList.remove('active'));btn?.classList.add('active');$('tab-overview').classList.toggle('hidden',tab!=='overview');$('tab-performance').classList.toggle('hidden',tab!=='performance');$('tab-hourly').classList.toggle('hidden',tab!=='hourly');$('tab-adjustments').classList.toggle('hidden',tab!=='adjustments');if(tab==='performance')renderPerformance();if(tab==='hourly')renderHourly();if(tab==='adjustments')renderAdjustments();}
+function switchTab(tab,btn){document.querySelectorAll('.subnav button').forEach(b=>b.classList.remove('active'));btn?.classList.add('active');$('tab-overview').classList.toggle('hidden',tab!=='overview');$('tab-performance').classList.toggle('hidden',tab!=='performance');$('tab-hourly').classList.toggle('hidden',tab!=='hourly');$('tab-booking').classList.toggle('hidden',tab!=='booking');if(tab==='performance')renderPerformance();if(tab==='hourly')renderHourly();if(tab==='booking')renderBooking();}
 function exportDataJson(){if(!records.length)return alert('Upload Excel first');let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(records)],{type:'application/json'}));a.href=u;a.download='data.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function resetDashboard(){records=[];localStorage.removeItem(KEY);['filterFrom','filterTo'].forEach(id=>$(id).value='');$('filterShift').value='ALL';$('filterDept').innerHTML='<option value="ALL">All Departments</option>';$('filterEmp').value='';$('reportRangeText').textContent='Ready — Upload Excel or load data.json';renderDashboard()}
 
@@ -272,12 +384,17 @@ async function restoreCloudReports(){
   }
   if(legacyHourly)await parseAndLoadHourlyFile(legacyHourly,false);
   for(const item of hourlyItems.filter(x=>x.row.file_role==='tracker'))await parseAndLoadHourlyFile(item.file,false);
-  for(const item of hourlyItems.filter(x=>x.row.file_role==='adjustment')){
-   const mats=await readWorkbookMatrices(item.file);for(const m of mats){try{hourlyAdjustmentRecords.push(...parseAdjustmentMatrix(m))}catch(e){}}
+  // Restore the Hourly IN and OUT booking master before its procedure-booking reports.
+  for(const item of hourlyItems.filter(x=>x.row.file_role==='booking-master')){
+   const mats=await readWorkbookMatrices(item.file);for(const m of mats){try{bookingMasterMap={...bookingMasterMap,...parseBookingMaster(m)}}catch(e){}}
+  }
+  for(const item of hourlyItems.filter(x=>x.row.file_role==='booking-data')){
+   const wb=XLSX.read(await item.file.arrayBuffer(),{type:'array',cellDates:true});
+   for(const sn of wb.SheetNames){const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});const rows=parseProcedureBookings(matrix);if(rows.length)loadBookingRows(rows);}
   }
   // Apply any mapping loaded after legacy tracker restoration.
   hourlyRecords=hourlyRecords.map(r=>({...r,step:hourlyMasterMap[r.procedure]||r.step||'Not Mapped'}));
-  refreshHourlyFilters();renderHourly();renderAdjustments();
+  refreshHourlyFilters();renderHourly();renderBooking();
   if(!overview&&!performance&&!legacyHourly&&!hourlyItems.length)$('reportRangeText').textContent='Login successful — upload your first Excel report.';
   else $('reportRangeText').textContent='Saved cloud reports restored successfully.';
  }catch(err){console.error(err);$('reportRangeText').textContent='Cloud load error: '+err.message;alert('Cloud se data load nahi ho paya: '+err.message+'\nSupabase table/policies check karein.');}
@@ -306,6 +423,7 @@ async function initDashboard(){
     e.target.value='';
   });
   setupHourly();
+  setupBooking();
   $('hourlyMasterInput')?.addEventListener('change',async e=>{
    const file=e.target.files?.[0];if(!file)return;
    try{
@@ -331,18 +449,31 @@ async function initDashboard(){
    }catch(err){$('hourlyUploadStatus').textContent='Tracker upload error: '+err.message;alert('Tracker upload failed: '+err.message);}
    e.target.value='';
   });
-  $('hourlyAdjustmentInput')?.addEventListener('change',async e=>{
+  $('bookingMasterInput')?.addEventListener('change',async e=>{
    const file=e.target.files?.[0];if(!file)return;
    try{
-    const mats=await readWorkbookMatrices(file);let parsed=[];
-    for(const m of mats){const rows=parseAdjustmentMatrix(m);if(rows.length)parsed.push(...rows);}
-    if(!parsed.length)throw new Error('Adjustment Report mein Column A employee/reason aur Column B units ka data nahi mila.');
-    hourlyAdjustmentRecords.push(...parsed);
-    await cloudSaveFile('hourly',file,'adjustment');
-    renderAdjustments();
-    $('adjustmentUploadStatus').textContent='Adjustment Report saved to Supabase Cloud ('+parsed.length+' entries).';
-    alert('Adjustment Report successfully added and saved in Supabase Cloud. Open Adjustments tab.');
-   }catch(err){$('adjustmentUploadStatus').textContent='Adjustment upload error: '+err.message;alert('Adjustment upload failed: '+err.message);}
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let map={};
+    for(const sn of wb.SheetNames){const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});try{map={...map,...parseBookingMaster(matrix)}}catch(err){}}
+    if(!Object.keys(map).length)throw new Error('Booking.xlsx mein Procedure, Process Step aur Sub Department mapping nahi mili.');
+    bookingMasterMap={...bookingMasterMap,...map};
+    await cloudSaveFile('hourly',file,'booking-master');
+    $('bookingUploadStatus').textContent=Object.keys(bookingMasterMap).length+' booking procedures mapped and saved to Supabase Cloud. Now upload Procedure Bookings report.';
+    alert('Booking master uploaded and saved to Supabase Cloud. Now upload Procedure Bookings.xlsx.');
+   }catch(err){$('bookingUploadStatus').textContent='Booking master upload error: '+err.message;alert('Booking master upload failed: '+err.message);}
+   e.target.value='';
+  });
+  $('bookingDataInput')?.addEventListener('change',async e=>{
+   const file=e.target.files?.[0];if(!file)return;
+   try{
+    if(!Object.keys(bookingMasterMap).length)throw new Error('Please upload Booking.xlsx master first.');
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let parsed=[];
+    for(const sn of wb.SheetNames){const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});parsed.push(...parseProcedureBookings(matrix));}
+    if(!parsed.length)throw new Error('No matching cases found. Check that Booked On is in Column B, Booked Off in Column D, Case ID in Column E, and procedures exist in Booking.xlsx.');
+    await cloudSaveFile('hourly',file,'booking-data');
+    loadBookingRows(parsed);
+    $('bookingUploadStatus').textContent+=' • Latest Procedure Bookings report saved to Supabase Cloud ('+parsed.length.toLocaleString('en-IN')+' rows).';
+    alert('Procedure Bookings report successfully added and saved to Supabase Cloud.');
+   }catch(err){$('bookingUploadStatus').textContent='Procedure Bookings upload error: '+err.message;alert('Procedure Bookings upload failed: '+err.message);}
    e.target.value='';
   });
   ['filterFrom','filterTo','filterShift','filterDept'].forEach(id=>$(id).addEventListener('change',renderDashboard));

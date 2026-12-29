@@ -202,6 +202,8 @@
 .hourly-chart-grid .card{min-width:0}
 .hourly-chart-grid .chart-box{height:280px;position:relative}
 .hourly-table{min-width:1250px}
+.booking-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.booking-chart-grid{grid-template-columns:1fr}}
 @media(max-width:900px){.hourly-upload-grid,.hourly-chart-grid{grid-template-columns:1fr}}
 
     .upload-menu-wrap{position:relative;display:inline-block}
@@ -233,14 +235,16 @@
     <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" class="hidden" />
     <input type="file" id="hourlyTrackerInput" accept=".xlsx,.xls,.csv" class="hidden" />
     <input type="file" id="hourlyMasterInput" accept=".xlsx,.xls,.csv" class="hidden" />
-    <input type="file" id="hourlyAdjustmentInput" accept=".xlsx,.xls,.csv" class="hidden" />
+    <input type="file" id="bookingMasterInput" accept=".xlsx,.xls,.csv" class="hidden" />
+    <input type="file" id="bookingDataInput" accept=".xlsx,.xls,.csv" class="hidden" />
     <div class="upload-menu-wrap">
       <button class="btn btn-primary" type="button" onclick="toggleUploadMenu()">&#11014; Upload Excel ▾</button>
       <div id="uploadMenu" class="upload-menu hidden">
         <button type="button" onclick="chooseUpload('excelInput')">Attendance / Team Performance</button>
         <button type="button" onclick="chooseUpload('hourlyTrackerInput')">Hourly Output – Procedure Tracker</button>
         <button type="button" onclick="chooseUpload('hourlyMasterInput')">Hourly Output – Master Procedure Data</button>
-        <button type="button" onclick="chooseUpload('hourlyAdjustmentInput')">Adjustment Report</button>
+        <button type="button" onclick="chooseUpload('bookingMasterInput')">Hourly IN and OUT – Booking Master</button>
+        <button type="button" onclick="chooseUpload('bookingDataInput')">Hourly IN and OUT – Procedure Bookings</button>
       </div>
     </div>
     <button class="btn btn-success" onclick="exportDataJson()">&#11015; Save for All Browsers (data.json)</button>
@@ -253,7 +257,7 @@
   <button class="active" onclick="switchTab('overview', this)">Team Overview</button>
   <button onclick="switchTab('performance', this)">Team Performance</button>
   <button onclick="switchTab('hourly', this)">Hourly Output</button>
-  <button onclick="switchTab('adjustments', this)">Adjustments</button>
+  <button onclick="switchTab('booking', this)">Hourly IN and OUT</button>
 </nav>
 
 <main>
@@ -482,40 +486,33 @@
     <section class="card"><h3>Technician's Hourly Units Table</h3><div class="card-sub" id="hourlyTableSub">Hourly output = Units + Remake Units</div><div class="table-wrap"><table class="hourly-table"><thead id="hourlyTableHead"></thead><tbody id="hourlyTableBody"><tr><td>Upload Procedure Tracker to view hourly output.</td></tr></tbody></table></div></section>
   </div>
 
-  <!-- ADJUSTMENT SUMMARY TAB: charts and KPIs only, no data table -->
-  <div id="tab-adjustments" class="hidden">
+  <!-- HOURLY IN AND OUT TAB -->
+  <div id="tab-booking" class="hidden">
     <section class="card">
-      <h3>Employee-wise Adjustments Dashboard</h3>
-      <div class="card-sub">Every employee's adjustment reasons and units are grouped together. Blank Column A rows are ignored; units are taken from Column B.</div>
+      <h3>Hourly IN and OUT Dashboard</h3>
+      <div class="card-sub">Upload Booking.xlsx first, then Procedure Bookings.xlsx. Only procedures listed in Booking.xlsx are included. Booked On uses Column B, Booked Off uses Column D, and cases are counted from Column E.</div>
+      <div id="bookingUploadStatus" class="hourly-note">Upload the Booking master and Procedure Bookings report from the Upload Excel menu.</div>
     </section>
     <section class="filters-grid">
-      <div class="filter-group"><label for="adjSearch">Search Employee (Name / ID)</label><input id="adjSearch" type="search" placeholder="Search employee name or ID"></div>
-      <div class="filter-group"><label for="adjReasonFilter">Adjustment Reason</label><select id="adjReasonFilter"><option value="ALL">All Reasons</option></select></div>
-      <div class="filter-group"><label for="adjSort">Sort Employees</label><select id="adjSort"><option value="units">Highest Adjustment Units</option><option value="name">Employee Name A–Z</option><option value="entries">Most Adjustment Entries</option></select></div>
+      <div class="filter-group"><label for="bookingFrom">From Date</label><input type="date" id="bookingFrom"></div>
+      <div class="filter-group"><label for="bookingTo">To Date</label><input type="date" id="bookingTo"></div>
+      <div class="filter-group"><label for="bookingDept">Sub Department</label><select id="bookingDept"><option value="ALL">All Sub Departments</option></select></div>
+      <div class="filter-group"><label for="bookingStep">Procedure Step</label><select id="bookingStep"><option value="ALL">All Procedure Steps</option></select></div>
+      <div class="filter-group"><label for="bookingSearch">Search Employee (Name / ID)</label><input type="search" id="bookingSearch" placeholder="Search employee name or ID" autocomplete="off"></div>
     </section>
     <section class="kpi-grid hourly-kpis">
-      <div class="kpi-card"><div class="kpi-title">Total Adjustment Units</div><div class="kpi-val" id="adjTotal">0</div><div class="kpi-sub">Valid units from Column B</div></div>
-      <div class="kpi-card"><div class="kpi-title">Employees Affected</div><div class="kpi-val" id="adjTechCount">0</div><div class="kpi-sub">Unique employees</div></div>
-      <div class="kpi-card"><div class="kpi-title">Adjustment Reasons</div><div class="kpi-val" id="adjReasonCount">0</div><div class="kpi-sub">Unique reasons</div></div>
-      <div class="kpi-card"><div class="kpi-title">Adjustment Entries</div><div class="kpi-val" id="adjEntryCount">0</div><div class="kpi-sub">Employee and reason rows</div></div>
-      <div class="kpi-card"><div class="kpi-title">Average Units / Employee</div><div class="kpi-val" id="adjAverage">0</div><div class="kpi-sub">Total units ÷ employees</div></div>
-      <div class="kpi-card"><div class="kpi-title">Top Adjustment Reason</div><div class="kpi-val" id="adjTopReason" style="font-size:1.05rem">—</div><div class="kpi-sub" id="adjTopReasonUnits">Highest units</div></div>
+      <div class="kpi-card"><div class="kpi-title">Booked On Cases</div><div class="kpi-val" id="bookingOnTotal">0</div><div class="kpi-sub">Valid cases from Column E</div></div>
+      <div class="kpi-card"><div class="kpi-title">Booked Off Cases</div><div class="kpi-val" id="bookingOffTotal">0</div><div class="kpi-sub">Only rows with Booked On and Booked Off</div></div>
+      <div class="kpi-card"><div class="kpi-title">Employees</div><div class="kpi-val" id="bookingEmployees">0</div><div class="kpi-sub">Employees with matching cases</div></div>
+      <div class="kpi-card"><div class="kpi-title">Procedure Steps</div><div class="kpi-val" id="bookingSteps">0</div><div class="kpi-sub">Mapped steps in current filters</div></div>
     </section>
-    <section class="hourly-chart-grid">
-      <div class="card"><h3>Reason-wise Adjustment Units</h3><div class="card-sub">Which reasons contribute the most units</div><div class="chart-box"><canvas id="adjReasonChart"></canvas></div></div>
-      <div class="card"><h3>Top 15 Employees by Adjustment</h3><div class="card-sub">Employees with the highest adjustment units</div><div class="chart-box"><canvas id="adjTechChart"></canvas></div></div>
+    <section class="booking-chart-grid">
+      <div class="card"><h3>Hour-wise Booked On Cases</h3><div class="card-sub">24-hour plant reporting day: 07:00 AM to next day 06:59 AM</div><div class="chart-box"><canvas id="bookingOnChart"></canvas></div></div>
+      <div class="card"><h3>Hour-wise Booked Off Cases</h3><div class="card-sub">Booked Off is counted only when Booked On is present</div><div class="chart-box"><canvas id="bookingOffChart"></canvas></div></div>
     </section>
     <section class="card">
-      <h3>Employee-wise Adjustment Summary</h3><div class="card-sub" id="adjEmployeeSummarySub">Each employee's total, entry count, and leading reason.</div>
-      <div class="table-wrap"><table><thead><tr><th>Emp ID</th><th>Employee Name</th><th>Total Adjustment Units</th><th>Adjustment Entries</th><th>Unique Reasons</th><th>Top Reason</th><th>Average / Entry</th></tr></thead><tbody id="adjEmployeeSummaryBody"><tr><td colspan="7">Upload Adjustment Report to view records.</td></tr></tbody></table></div>
-    </section>
-    <section class="card">
-      <h3>Employee-wise Complete Adjustment Details</h3><div class="card-sub">Each employee is shown as a separate group with all their reasons and units together.</div>
-      <div id="adjEmployeeDetails" class="employee-adjustment-groups"><div class="hourly-note">Upload Adjustment Report to view employee-wise details.</div></div>
-    </section>
-    <section class="card">
-      <h3>All Employee & Reason-wise Records</h3><div class="card-sub" id="adjAllDetailsSub">Detailed adjustment entries after applying filters.</div>
-      <div class="table-wrap"><table><thead><tr><th>Emp ID</th><th>Employee Name</th><th>Adjustment Reason</th><th>Units</th></tr></thead><tbody id="adjAllDetailsBody"><tr><td colspan="4">Upload Adjustment Report to view data.</td></tr></tbody></table></div>
+      <h3>Employee wise Booked On Vs Booked Off</h3><div class="card-sub" id="bookingInOutTableSub">IN = Booked On (Column B) • OUT = Booked Off (Column D) • Hourly case counts for the selected reporting dates.</div>
+      <div class="table-wrap"><table class="hourly-table"><thead id="bookingInOutTableHead"></thead><tbody id="bookingInOutTableBody"><tr><td>Upload Procedure Bookings to view data.</td></tr></tbody></table></div>
     </section>
   </div>
 
