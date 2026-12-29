@@ -466,11 +466,7 @@
 
   <!-- HOURLY OUTPUT TAB: tracker and master mapping only -->
   <div id="tab-hourly" class="hidden">
-    <section class="card">
-      <h3>Hourly Units Dashboard</h3>
-      <div class="card-sub">Upload Procedure Tracker and Master Procedure Data using the top Upload Excel menu. New uploads are added to previous cloud records.</div>
-      <div id="hourlyUploadStatus" class="hourly-note">Upload Procedure Tracker and Master Procedure Data from the Upload Excel menu.</div>
-    </section>
+    <div id="hourlyUploadStatus" class="hidden" aria-hidden="true"></div>
     <section class="filters">
       <div class="filter-group"><label for="hourlyFrom">From Date</label><input type="date" id="hourlyFrom"></div>
       <div class="filter-group"><label for="hourlyTo">To Date</label><input type="date" id="hourlyTo"></div>
@@ -488,12 +484,8 @@
 
   <!-- HOURLY IN AND OUT TAB -->
   <div id="tab-booking" class="hidden">
-    <section class="card">
-      <h3>Hourly IN and OUT Dashboard</h3>
-      <div class="card-sub">Upload Booking.xlsx first, then Procedure Bookings.xlsx. Only procedures listed in Booking.xlsx are included. Booked On uses Column B, Booked Off uses Column D, and cases are counted from Column E.</div>
-      <div id="bookingUploadStatus" class="hourly-note">Upload the Booking master and Procedure Bookings report from the Upload Excel menu.</div>
-    </section>
-    <section class="filters-grid">
+    <div id="bookingUploadStatus" class="hidden" aria-hidden="true"></div>
+    <section class="filters booking-filters">
       <div class="filter-group"><label for="bookingFrom">From Date</label><input type="date" id="bookingFrom"></div>
       <div class="filter-group"><label for="bookingTo">To Date</label><input type="date" id="bookingTo"></div>
       <div class="filter-group"><label for="bookingDept">Sub Department</label><select id="bookingDept"><option value="ALL">All Sub Departments</option></select></div>
